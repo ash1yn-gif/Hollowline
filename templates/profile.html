@@ -1,0 +1,94 @@
+{% extends "layout.html" %}
+{% block title %}
+Profile
+{% endblock %}
+
+{% block script %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        async function main() {
+            let profile_id = document.querySelector("#profile-id")
+            let sessionUserId = document.querySelector("#user-id")
+            profile_id = profile_id.value
+            sessionUserId = sessionUserId.value
+            const response = await fetch(`/fricheck?user_id=${profile_id}`);
+            const data = await response.json();
+            const status = data["status"];
+            const direction = data["direction"]
+            const sender_id = data["sender_id"]
+            const receiver_id = data["receiver_id"]
+            if (sessionUserId === profile_id) {
+                console.log(session["user_id"], profile_id)
+                return;
+            }
+            editButton(status, direction, sender_id, receiver_id)
+        }
+        function editButton(status, direction, sender_id, receiver_id) {
+            const friButton = document.querySelector("#fri-request");
+            const cancelButton = document.querySelector("#cancel-request");
+            console.log(status)
+            if (status === "pending") {
+                friPending(friButton, cancelButton, direction, sender_id, receiver_id);
+            } 
+            else if (status === "strangers") {
+                friStranger(friButton, cancelButton, direction)
+            }
+            else if (status === "friends") {
+                friFriends(friButton, cancelButton, direction);
+            }
+        }
+
+        function friPending(friButton, cancelButton, direction, sender_id, receiver_id) {
+            if (direction === "sent") {
+                friButton.textContent = "Pending...";
+                friButton.disabled = true;
+                friButton.hidden = false;
+                cancelButton.hidden = false;
+            }
+            else {
+                friButton.textContent = "Accept";
+                cancelButton.textContent = "Reject";
+                friButton.hidden = false;
+                cancelButton.hidden = false;
+                friButton.value = "accepted";
+                cancelButton.value = "rejected";
+                const senderIdInput = document.querySelector("#user-id");
+                senderIdInput.value = sender_id;
+                const receiverIdInput = document.querySelector("#profile-id")
+                receiverIdInput.value = receiver_id;
+            }
+        }
+
+        function friStranger(friButton, cancelButton, direction) {
+            friButton.hidden = false;
+            
+        }
+
+        function friFriends(friButton, cancelButton, direction) {
+            cancelButton.textContent = "Unfriend";
+            cancelButton.value = "strangers"
+            cancelButton.hidden = false;       
+        }
+        main()
+    });
+</script>
+{% endblock %}
+
+{% block body %}
+<div>
+    username: {{ username }}
+</div>
+<div class="status">
+    <form action="/request" method="POST">
+        <input id="user-id" type="hidden" name="sender_id" value="{{ session['user_id'] }}">
+        <input id="profile-id" type="hidden" name="receiver_id" value="{{ profile_id }}">
+        <input name="profile_id" type ="hidden" value="{{ profile_id }}">
+        <button id="fri-request" name="status" value="pending" hidden>Send Friend Request</button>
+    </form>
+    <form action="/cancel" method="POST">
+        <input type="hidden" name="sender_id" value="{{ session['user_id'] }}">
+        <input id="profile-id" type="hidden" name="receiver_id" value="{{ profile_id }}">
+        <button id="cancel-request" type="submit" hidden>Cancel</button>
+    </form>
+</div>
+{% endblock %}

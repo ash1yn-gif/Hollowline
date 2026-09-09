@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% block title %}
+Search
+{% endblock %}
+
+{% block script %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const form = document.querySelector(".search-input");
+        const input = document.querySelector(".input");
+        form.addEventListener("submit", async function(event) {   
+            event.preventDefault()
+            query = input.value;
+            const response = await fetch(`/search?username=${query}`);
+            const users = await response.json();
+            console.log(users);
+            const results = document.querySelector(".results");
+            results.innerHTML = ""
+            for (const user of users) {
+                const li = document.createElement("li");
+                const a = document.createElement("a");
+                a.href = `/profile/${user["id"]}`;
+                a.textContent = user["username"];
+                results.appendChild(li)
+                li.appendChild(a)
+            }
+        });
+    });
+</script>
+{% endblock %}
+
+
+{% block body %}
+<form class="search-input">
+    <input class="input" autocomplete="off" placeholder="Search" name="username" type="text">
+    <div>
+        <button type="submit">Search</button>
+    </div>
+</form>
+<ul class="results">
+</ul>
+{% endblock %}

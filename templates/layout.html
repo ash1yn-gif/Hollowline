@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8"> 
+        <title>{% block title %}{% endblock %}</title>
+        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        {% block script %}
+        <script>
+        </script>
+        {% endblock %}
+    </head>
+    <body>
+        {% if session["user_id"] %}
+        <nav>
+            <div>
+                <h1>Hollowline</h1>
+            </div>
+            <ul>
+                <li><a href="{{url_for('index')}}">Home</a></li>
+                <li><a href="{{ url_for('profile', user_id=session['user_id']) }}">Profile</a></li>
+                <li><a href="{{url_for('search')}}">Search</a></li>
+                <li class="logout"><a href="{{url_for('logout')}}">logout</a></li>
+            </ul>
+        </nav>
+        {% endif %}
+        {% block body %}
+        {% endblock %}
+    </body>
+</html>

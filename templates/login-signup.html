@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+
+{% block title %}
+Login/Register
+{% endblock %}
+
+{% block body %}
+    {% if login %}
+    <div class="container">
+        <form action="/login" method="POST">
+            <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
+            <input autocomplete="off" placeholder="Password" name="password" type="password">
+            <button type="submit">Login</button>
+        </form>
+    </div>
+    {% else %}
+    <div class="container">
+        <form action="/register" method="POST">
+            <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
+            <input autocomplete="off" placeholder="Password" name="password" type="password">
+            <input autocomplete="off" placeholder="Confirmation" name="confirmation" type="password">
+            <button type="submit">Register</button>
+        </form>
+    </div>
+    {% endif %}
+{% endblock %}

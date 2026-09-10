@@ -4,17 +4,37 @@
 Login/Register
 {% endblock %}
 
-{% block body %}
+{% block login_register %}
+    {{ super() }}
     {% if login %}
-    <div class="container">
-        <form action="/login" method="POST">
-            <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
-            <input autocomplete="off" placeholder="Password" name="password" type="password">
-            <button type="submit">Login</button>
-        </form>
+    <div class="container login">
+        <div class="quote">
+            <p>The Dead Leave Traces</p>
+            <p>Messages linger</p>
+        </div>
+        <div class="sub-container">
+            <h1 class="logo">Hollowline</h1>
+            <h1>Welcome Back</h1>
+            <div class="divider">
+                <hr>
+                <span>Login</span>
+                <hr>
+            </div>
+            <form action="/login" method="POST">
+                <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
+                <input autocomplete="off" placeholder="Password" name="password" type="password">
+                <button type="submit">Login</button>
+            </form>
+        </div>
     </div>
     {% else %}
-    <div class="container">
+    <div class="container login">
+        <h1>Hello.., Stranger</h1>
+        <div class="divider">
+            <hr>
+            <span>Login</span>
+            <hr>
+        </div>
         <form action="/register" method="POST">
             <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
             <input autocomplete="off" placeholder="Password" name="password" type="password">

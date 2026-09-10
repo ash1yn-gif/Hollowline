@@ -1,6 +1,7 @@
 from flask import Flask, render_template, redirect, request, session, jsonify
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
+import sqlite3
 
 from helpers import login_required, get_db
 
@@ -163,36 +164,134 @@ def search():
 
 
 @app.route("/request", methods=["POST"])
+@login_required
 def requestf():
-    
-    sender_id = request.form.get("sender_id")
-    receiver_id = request.form.get("receiver_id")
-    status = request.form.get("status")
-    profile_id = request.form.get("profile_id")
-
     con = get_db()
     cur = con.cursor()
 
-    if status == "pending":
-        cur.execute("SELECT * FROM friend_requests WHERE sender_id = ? AND receiver_id = ?",
-                    (session["user_id"], receiver_id))
+    # Handle sending a new friend request.
+    if request.form.get("status") == "pending":
+        # Never trust the browser to tell us who the sender is.
+        # The sender must always be the currently logged-in user.
+        sender_id = session["user_id"]
+        receiver_id = request.form.get("receiver_id")
+
+        # User IDs should only contain digits.
+        # This also prevents int(receiver_id) below from raising ValueError.
+        if not receiver_id or not receiver_id.isdigit():
+            return render_template("error.html", error="SOMETHING WENT WRONG!")
+
+        # A user cannot send a friend request to themselves.
+        if sender_id == int(receiver_id):
+            return render_template("error.html", error="SOMETHING WENT WRONG!")
+
+        # Make sure the target user actually exists.
+        cur.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (receiver_id,)
+        )
+
+        data = cur.fetchone()
+        if not data:
+            return render_template("error.html", error="User doesn't exist!")
+
+        # Check the reverse direction first.
+        # This prevents A -> B and B -> A requests from existing at the same time.
+        cur.execute(
+            "SELECT * FROM friend_requests WHERE sender_id = ? AND receiver_id = ?",
+            (receiver_id, sender_id)
+        )
+
         data = cur.fetchone()
         if data:
-            return render_template("error.html", error="You can only send friend request once!")
-        cur.execute("INSERT INTO friend_requests(sender_id, receiver_id, status) VALUES(?, ?, ?)",
-                    (sender_id, receiver_id, status,)
+            return render_template("error.html", error="SOMETHING WENT WRONG!")
+
+        status = "pending"
+
+        # Check whether this user has already sent a request to the target user.
+        cur.execute(
+            "SELECT * FROM friend_requests WHERE sender_id = ? AND receiver_id = ?",
+            (session["user_id"], receiver_id)
         )
+
+        data = cur.fetchone()
+        if data:
+            return render_template(
+                "error.html",
+                error="You can only send friend request once!"
+            )
+
+        # All checks passed, so create the pending friend request.
+        cur.execute(
+            "INSERT INTO friend_requests(sender_id, receiver_id, status) VALUES(?, ?, ?)",
+            (sender_id, receiver_id, status,)
+        )
+
         con.commit()
         return redirect(f"/profile/{receiver_id}")
-    
-    elif status == "accepted":
-        cur.execute("UPDATE friend_requests SET status = ? WHERE (sender_id = ? AND receiver_id = ?) OR (receiver_id = ? AND sender_id = ?)",
-                    (status, sender_id, receiver_id, sender_id, receiver_id,)
+
+    # Handle accepting an existing friend request.
+    elif request.form.get("status") == "accepted":
+
+        # Only find a pending request where the currently logged-in user
+        # is the receiver. This prevents someone from accepting a request
+        # that wasn't actually sent to them.
+        cur.execute(
+            "SELECT sender_id, receiver_id FROM friend_requests "
+            "WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'",
+            (request.form.get("sender_id"), session["user_id"],)
         )
-        if cur.rowcount == 0:
+
+        data = cur.fetchone()
+
+        # No valid pending request exists between these users.
+        if not data:
             return render_template("error.html", error="SOMETHING WENT WRONG!")
-        con.commit()
-        return redirect(f"/profile/{profile_id}")
+
+        # Use the IDs retrieved from the database instead of trusting
+        # sender/receiver information supplied by the browser.
+        sender_id = data["sender_id"]
+        receiver_id = data["receiver_id"]
+
+        status = "accepted"
+
+
+        # Store the friendship in both directions so either user can
+        # efficiently look up their own friends.
+        try:
+            # Mark the pending request as accepted.
+            # Checking for 'pending' again ensures an already-processed request
+            # cannot be accepted again.
+            cur.execute(
+                "UPDATE friend_requests SET status = ? "
+                "WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'",
+                (status, sender_id, receiver_id,)
+            )
+            
+            # If nothing was updated, the request was no longer valid/pending.
+            if cur.rowcount == 0:
+                return render_template("error.html", error="SOMETHING WENT WRONG!")
+            
+            cur.execute(
+                "INSERT INTO friends(user_id, friends_id) VALUES(?, ?)",
+                (sender_id, receiver_id,)
+            )
+
+            cur.execute(
+                "INSERT INTO friends(user_id, friends_id) VALUES(?, ?)",
+                (receiver_id, sender_id,)
+            )
+
+            con.commit()
+
+        except sqlite3.IntegrityError:
+            con.rollback()
+            return render_template("error.html", error="SOMETHING WENT WRONG!")
+
+
+        return redirect(f"/profile/{sender_id}")
+    else:
+        return render_template("error.html", error="SOMETHING WENT WRONG!")
         
         
 
@@ -203,7 +302,9 @@ def fricheck():
         friend_id = request.args.get("user_id")
         con = get_db()
         cur = con.cursor()
-        cur.execute("SELECT status, sender_id, receiver_id FROM friend_requests WHERE (sender_id = ? AND receiver_id = ?) OR (receiver_id = ? AND sender_id = ?)",
+        cur.execute("SELECT status, sender_id, receiver_id FROM friend_requests "
+                    "WHERE (sender_id = ? AND receiver_id = ?)" 
+                    "OR (receiver_id = ? AND sender_id = ?)",
                     (session["user_id"], friend_id, session["user_id"], friend_id,)
         )
         data = cur.fetchone()
@@ -246,16 +347,59 @@ def fricheck():
 @login_required
 def cancel():
     if request.method == "POST":
-        sender_id = request.form.get("sender_id")
+        # The logged-in user is always the one performing the action.
+        sender_id = session["user_id"]
+
+        # The browser only tells us who the other user is.
         receiver_id = request.form.get("receiver_id")
-        print(sender_id, receiver_id)
+        if not receiver_id or not receiver_id.isdigit():
+            return render_template("error.html", error="SOMETHING WENT WRONG!")
+
         con = get_db()
         cur = con.cursor()
-        cur.execute("DELETE FROM friend_requests WHERE (sender_id = ? AND receiver_id = ?) OR (receiver_id = ? AND sender_id = ?)",
-                    (sender_id, receiver_id, sender_id, receiver_id,)
+
+        # Find the relationship in either direction.
+        # This is needed because accepted friendships are stored both ways,
+        # while a pending request only exists in one direction.
+        cur.execute(
+            "SELECT status FROM friend_requests "
+            "WHERE (sender_id = ? AND receiver_id = ?) "
+            "OR (receiver_id = ? AND sender_id = ?)",
+            (sender_id, receiver_id, sender_id, receiver_id,)
         )
+
+        status = cur.fetchone()
+
+        # There is no relationship between these users.
+        if not status:
+            return render_template(
+                "error.html",
+                error="SOMETHING WENT WRONG!"
+            )
+
+        status = status["status"]
+
+        # Remove the friend request.
+        cur.execute(
+            "DELETE FROM friend_requests "
+            "WHERE (sender_id = ? AND receiver_id = ?) "
+            "OR (receiver_id = ? AND sender_id = ?)",
+            (sender_id, receiver_id, sender_id, receiver_id,)
+        )
+
+        # If they were friends, also remove both friendship rows.
+        if status == "accepted":
+
+            cur.execute(
+                "DELETE FROM friends "
+                "WHERE (user_id = ? AND friends_id = ?) "
+                "OR (user_id = ? AND friends_id = ?)",
+                (sender_id, receiver_id, receiver_id, sender_id,)
+            )
+
         con.commit()
 
         return redirect(f"/profile/{receiver_id}")
+
     else:
         return render_template("error.html")

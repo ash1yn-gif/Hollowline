@@ -1,15 +1,21 @@
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    background-color: #0B0D12;
-    color: white;
+    background-color: #0D0E12;
+    color: #E0E6ED;
     margin: 0px;
 }
 
 nav {
     display: flex;
     flex-direction: column;
-    background-color: #252A31;
+    background-color: #181A20;
     padding: 0.5em;
+    border-color: #252A31;
+    flex: 1 0 auto;
+}
+
+.login-register #loginregister {
+    background-color: transparent;
 }
 
 nav div h1 {
@@ -24,14 +30,155 @@ nav ul {
     padding: 0;
 }
 
-nav ul li, a {
+nav ul li,
+a {
     font-size: 1.1em;
     font-weight: 600;
-    color: white;
+    color: #E0E6ED;
     text-decoration: none;
+}
+
+nav ul a:hover {
+    color: #D7D9D6;
+}
+
+nav ul a:active {
+    color: #7FA89A;
 }
 
 nav .logout {
     margin-left: auto;
     margin-right: 0.5em;
+}
+
+.container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #252A31;
+    flex-direction: column;
+    height: 90vh;
+    align-self: center;
+    border-radius: 2em 0 0 2em;
+}
+
+.container p {
+    width: 8.4em;
+    text-align: center;
+}
+
+.login-register {
+    display: grid;
+    grid-template-columns: 60% 40%;
+    min-height: 100vh;
+    background-image: url("2131.jpg");
+    background-size: cover;
+    background-position: center;
+    min-height: 100vh; 
+}
+
+.login-register .container {
+    background: #0A0F14;
+}
+
+.container form {
+    display: flex;
+    flex-direction: column;
+    color: #222630;
+    gap: 1em;
+}
+
+.container input {
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
+    border-radius: 6px 12px 2px 12px
+}
+
+.container#loginregister {
+    justify-content: start;
+    height: 100vh;
+}
+
+.container .logo {
+    align-self: flex-start;
+    color: #C1BDB0;
+    margin: 0px;
+}
+
+.container.login .quote {
+    margin-top: 2em;
+}
+
+.container.login p {
+    font-style: italic;
+    font-size: 1.5em;
+    color: #c1cbd8;
+    font-weight: 200;
+    align-self: center;
+    margin: 0;
+    width: 40vh;
+}
+
+.container.login h1 {
+    font-size: 1em;
+    margin-bottom: 2em;
+    align-self: center;
+}
+
+.container.login input {
+    color: #C1BDB0;
+    background-color: #222630;
+    border-color: #252525;
+    height: 3.5vh;
+    width: 30vh;
+    border-radius: 6px;
+}
+
+.container button {
+    background-color: #596662;
+    height: 3.5vh;
+    width: 30vh;
+    align-self: center;
+    border-radius: 1.2em;
+    color: white;
+    border: #c1cbd8;
+}
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 30vh;
+}
+
+.divider hr {
+    flex: 1;
+    border: 0;
+    border-top: 1px solid #858B8A;
+}
+
+.divider span {
+    font-size: 0.8em;
+    margin-bottom: 3px;
+}
+
+.container.login {
+    box-sizing: border-box;
+    border: 1px solid;
+    border-color: #82AAB9;
+    justify-content: flex-start;
+}
+
+.container.login .logo {
+    font-size: 1.5em;
+    color: #E6F0F5;
+    align-self: center;
+    margin-bottom: 0.2em;
+    margin-top: 1em;
+}
+
+.container.login .sub-container {
+    display: flex;
+    flex-direction: column;
+    margin: 2em auto auto auto;
+    align-items: center;
 }

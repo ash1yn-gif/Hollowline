@@ -7,12 +7,13 @@ Login/Register
 {% block login_register %}
     {{ super() }}
     {% if login %}
-    <div class="container login">
+    <div class="sub-container login">
         <div class="quote">
-            <p>The Dead Leave Traces</p>
-            <p>Messages linger</p>
+            <p>
+                The Dead Leave Traces, Messages Linger
+            </p>
         </div>
-        <div class="sub-container">
+        <div class="sub-sub-container">
             <h1 class="logo">Hollowline</h1>
             <h1>Welcome Back</h1>
             <div class="divider">
@@ -26,13 +27,17 @@ Login/Register
                 <button type="submit">Login</button>
             </form>
         </div>
+        <div class="sub-container new">
+            <p class="register">New to Hollowline?</p>
+            <a href="/register">Register</a>
+        </div>
     </div>
     {% else %}
-    <div class="container login">
+    <div class="sub-container login">
         <h1>Hello.., Stranger</h1>
         <div class="divider">
             <hr>
-            <span>Login</span>
+            <span>Register</span>
             <hr>
         </div>
         <form action="/register" method="POST">
@@ -41,6 +46,10 @@ Login/Register
             <input autocomplete="off" placeholder="Confirmation" name="confirmation" type="password">
             <button type="submit">Register</button>
         </form>
+        <div class="sub-container new">
+            <p class="register">Already Registered?</p>
+            <a href="/login">Login</a>
+        </div>
     </div>
     {% endif %}
 {% endblock %}

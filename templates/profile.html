@@ -75,8 +75,13 @@ Profile
 {% endblock %}
 
 {% block body %}
-<div>
-    username: {{ username }}
+<div class="container-profile">
+    <img id="profile-img" src="{{ url_for('static', filename='users-profile-images/' ~ picture) }}">
+    <form action="/profile-upload" method="POST" enctype="multipart/form-data">
+        <input type="file" name="profile_picture">
+        <button type="submit">Upload</button>
+    </form>
+    <p>username: {{ username }}</p>
 </div>
 <div class="status">
     <form action="/request" method="POST">

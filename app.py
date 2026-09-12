@@ -2,6 +2,7 @@ from flask import Flask, render_template, redirect, request, session, jsonify
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 import sqlite3
+import secrets
 
 from helpers import login_required, get_db
 
@@ -114,12 +115,13 @@ def register():
 def profile(user_id):
     con = get_db()
     cur = con.cursor()
-    cur.execute("SELECT username FROM users WHERE id = ? ", (user_id,))
+    cur.execute("SELECT username, profile_picture FROM users WHERE id = ? ", (user_id,))
     data = cur.fetchone()
     if not data:
         return render_template("error.html", error="Profile doesn't exist!")
     username = data["username"]
-    return render_template("profile.html", username=username, profile_id=user_id)
+    picture = data["profile_picture"]
+    return render_template("profile.html", username=username, profile_id=user_id, picture=picture)
 
 
 
@@ -403,3 +405,29 @@ def cancel():
 
     else:
         return render_template("error.html")
+
+@app.route("/profile-upload", methods=["POST"])
+@login_required
+def profile_upload():
+    if request.method == "POST":
+        image = request.files["profile_picture"]
+        
+        if image.filename == "":
+            return render_template("error.html", error="You Need To Upload At Least 1 Image")
+
+        allowed_extension = {"png", "jpg", "jpeg", "webp"}
+        extension = image.filename.rsplit(".", 1)[1].lower()
+        if extension not in allowed_extension:
+            return render_template("error.html", error="Please Upload An Image")
+
+        image.filename = secrets.token_hex(16) + "." + extension
+
+        con = get_db()
+        cur = con.cursor()
+        cur.execute("UPDATE users SET profile_picture = ? WHERE id = ?", 
+                    (image.filename, session["user_id"],)
+        )
+        con.commit()
+        image.save(f"static/users-profile-images/{image.filename}")
+        return redirect(f"/profile/{session["user_id"]}")
+

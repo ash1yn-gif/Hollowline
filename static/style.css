@@ -51,7 +51,7 @@ nav .logout {
     margin-right: 0.5em;
 }
 
-.container {
+.sub-container {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -62,7 +62,7 @@ nav .logout {
     border-radius: 2em 0 0 2em;
 }
 
-.container p {
+.sub-container p {
     width: 8.4em;
     text-align: center;
 }
@@ -77,54 +77,68 @@ nav .logout {
     min-height: 100vh; 
 }
 
-.login-register .container {
+.login-register .sub-container {
     background: #0A0F14;
 }
 
-.container form {
+.sub-container form {
     display: flex;
     flex-direction: column;
     color: #222630;
     gap: 1em;
 }
 
-.container input {
+.sub-container input {
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
     border-radius: 6px 12px 2px 12px
 }
 
-.container#loginregister {
+.sub-container#loginregister {
     justify-content: start;
     height: 100vh;
 }
 
-.container .logo {
+.sub-container .logo {
     align-self: flex-start;
     color: #C1BDB0;
     margin: 0px;
 }
 
-.container.login .quote {
+.sub-container.login .quote {
+    display: flex;
+    flex-wrap: wrap;
     margin-top: 2em;
+    justify-content: center;
+    max-width: 40vh;
 }
 
-.container.login p {
+.sub-container.login p {
     font-style: italic;
-    font-size: 1.5em;
+    font-size: 1.4em;
     color: #c1cbd8;
     font-weight: 200;
     align-self: center;
     margin: 0;
-    width: 40vh;
 }
 
-.container.login h1 {
+.sub-container.login .register {
+    font-style: normal;
+    font-size: 1em;
+}
+
+.sub-container.new {
+    justify-content: start;
+    margin: 2em;
+    gap: 5px;
+}
+
+.sub-container.login h1 {
     font-size: 1em;
     margin-bottom: 2em;
     align-self: center;
 }
 
-.container.login input {
+.sub-container.login input {
     color: #C1BDB0;
     background-color: #222630;
     border-color: #252525;
@@ -133,7 +147,7 @@ nav .logout {
     border-radius: 6px;
 }
 
-.container button {
+.sub-container button, .sub-container.new a {
     background-color: #596662;
     height: 3.5vh;
     width: 30vh;
@@ -141,6 +155,16 @@ nav .logout {
     border-radius: 1.2em;
     color: white;
     border: #c1cbd8;
+}
+
+.sub-container.new a {
+    text-align: center;
+    font-size: small;
+    font-weight: 400;
+    max-width: 15vh;
+    max-height: 2.5em;
+    align-self: center;
+    padding-top: 4px;
 }
 
 .divider {
@@ -161,14 +185,14 @@ nav .logout {
     margin-bottom: 3px;
 }
 
-.container.login {
+.sub-container.login {
     box-sizing: border-box;
     border: 1px solid;
     border-color: #82AAB9;
     justify-content: flex-start;
 }
 
-.container.login .logo {
+.sub-container.login .logo {
     font-size: 1.5em;
     color: #E6F0F5;
     align-self: center;
@@ -176,9 +200,97 @@ nav .logout {
     margin-top: 1em;
 }
 
-.container.login .sub-container {
+.sub-container.login .sub-sub-container {
     display: flex;
     flex-direction: column;
     margin: 2em auto auto auto;
     align-items: center;
+}
+/* Profile.html */
+.container-profile {
+    display: flex;
+    flex-direction: column;
+    margin: 2em;
+    gap: 1em;
+}
+
+.container-profile img {
+    width: 20vh;
+    height: 20vh;
+    border-radius: 3em;
+}
+
+.container-profile form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+
+@media (max-width: 600px) {
+
+    body {
+        width: 100%;
+    }
+
+    .login-register {
+        display: block;
+        min-height: 100vh;
+        background-image: none;
+        background-color: #0D0E12;
+    }
+
+    .login-register .sub-container {
+        width: 100%;
+        min-height: 100vh;
+        height: 100vh;
+        border-radius: 0;
+        border: none;
+        box-sizing: border-box;
+        padding: 1.5em;
+    }
+
+    .sub-container.login {
+        width: 100%;
+        height: 100vh;
+        min-height: 100vh;
+    }
+
+    .sub-container.login .logo {
+        font-size: 1.5em;
+        margin-top: 1em;
+    }
+
+    .sub-container.login .sub-container {
+        width: 100%;
+        margin-top: 3em;
+    }
+
+    .sub-container.login .quote {
+        max-width: 90%;
+        margin-top: 1.5em;
+    }
+
+    .sub-container.login p {
+        font-size: 1.2em;
+    }
+
+    .sub-container.login input {
+        width: min(80vw, 320px);
+        height: 2.8em;
+        box-sizing: border-box;
+    }
+
+    .sub-container button {
+        width: min(80vw, 320px);
+        height: 2.8em;
+    }
+
+    .divider {
+        width: min(80vw, 320px);
+    }
+
+    .container-profile {
+        align-items: center;
+    }
 }

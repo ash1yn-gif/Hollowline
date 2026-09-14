@@ -24,7 +24,9 @@ def after_request(response):
     response.headers["Pragma"] ="no-cache"
     return response
 
-
+@app.route("/health")
+def health():
+    return "OK", 200
 
 @app.route("/")
 @login_required

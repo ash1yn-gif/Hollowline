@@ -5,5 +5,11 @@ Home
 {% endblock %}
 
 {% block body %}
-hi
+<div class="container">
+    {% for friend in friends %}
+        <div class="friend">
+            <p><a href="/chat/{{ friend['chat_id']}}">{{ friend["username"] }}</a> | friends</p>
+        </div>
+    {% endfor %}
+</div>
 {% endblock %}

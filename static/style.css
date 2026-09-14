@@ -51,7 +51,7 @@ nav .logout {
     margin-right: 0.5em;
 }
 
-.sub-container {
+.sub-container.login, .sub-container.new {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -223,9 +223,34 @@ nav .logout {
 .container-profile form {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: start;
 }
 
+.container#messages {
+    margin: 0.5em;
+}
+
+.container#messages .sub-container {
+    display: flex;
+    gap: 0.3em;
+}
+
+.container#messages .profile-picture {
+    width: 2.2em;
+    height: 2.2em;
+    align-self: center;
+    border-radius: 12px;
+}
+
+.container#messages p {
+    align-self: center;
+    background-color: #252A31;
+    border-radius: 0 1em 1em 1.2em;
+    width: fit-content;
+    max-width: 70%;
+    padding: 6px;
+    padding-top: 1px;
+}
 
 @media (max-width: 600px) {
 
@@ -290,7 +315,7 @@ nav .logout {
         width: min(80vw, 320px);
     }
 
-    .container-profile {
+    .container-profile, #profile-upload {
         align-items: center;
     }
 }

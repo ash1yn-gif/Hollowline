@@ -3,6 +3,8 @@ from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 import sqlite3
 import secrets
+import time
+from datetime import datetime, timezone
 
 from helpers import login_required, get_db
 
@@ -25,7 +27,21 @@ def after_request(response):
 @app.route("/")
 @login_required
 def index():
-  return render_template("index.html")
+    con = get_db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT username, friends_id, s1.chat_id FROM friends "
+        "JOIN users ON friends.friends_id = users.id "
+        "JOIN chat_members AS s1 ON friends.friends_id = s1.user_id "
+        "JOIN chat_members AS s2 ON friends.user_id = s2.user_id "
+        "WHERE friends.user_id = ? AND s1.chat_id = s2.chat_id", 
+        (session["user_id"],)
+    )
+    data = cur.fetchall()
+    friends = [dict(row) for row in data]
+    print(friends)
+  
+    return render_template("index.html", friends=friends)
 
 
 
@@ -284,6 +300,16 @@ def requestf():
                 (receiver_id, sender_id,)
             )
 
+            cur.execute(
+                "INSERT INTO chats(timestamp) VALUES(?)", 
+                (time.time(),)
+                )
+            chat_id = cur.lastrowid
+            cur.execute(
+                "INSERT INTO chat_members(chat_id, user_id) VALUES(?, ?), (?, ?)",
+                (chat_id, sender_id, chat_id, receiver_id,)
+            )
+
             con.commit()
 
         except sqlite3.IntegrityError:
@@ -431,3 +457,77 @@ def profile_upload():
         image.save(f"static/users-profile-images/{image.filename}")
         return redirect(f"/profile/{session["user_id"]}")
 
+@app.route("/chat/<int:chat_id>")
+@login_required
+def chatbox(chat_id):
+    chat_id = int(chat_id)
+    con = get_db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT s1.chat_id FROM chat_members AS s1 "
+        "JOIN chat_members AS s2 ON s1.chat_id = s2.chat_id "
+        "WHERE s1.user_id = ? AND s2.user_id = (SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ?)",
+        (session["user_id"], chat_id, session["user_id"],)
+        )
+    data = cur.fetchone()
+    if chat_id != data["chat_id"]:
+        return render_template("error.html", error="SOMETHING WENT WRONG!")
+    
+    return render_template("chatbox.html", messages=messages, chat_id=chat_id)
+
+
+@app.route("/load_profile_pictures/<int:chat_id>")
+@login_required
+def load_profile_pictures(chat_id):
+    con = get_db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT id, profile_picture FROM users "
+        "JOIN chat_members ON users.id = chat_members.user_id "
+        "WHERE chat_id = ?",
+        (chat_id,)
+    )
+    data = cur.fetchall()
+    profile_pictures = {
+        row["id"]: row["profile_picture"]
+        for row in data
+    }
+    print(profile_pictures)
+    return profile_pictures
+
+
+@app.route("/messages/<int:chat_id>")
+@login_required
+def messages(chat_id):
+    latest_id = request.args.get("after")
+    con = get_db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT id, message, sender_id, timestamp FROM messages WHERE chat_id = ? AND id > ? ORDER BY timestamp",
+        (chat_id, latest_id)
+    )
+    data = cur.fetchall()
+    if data is not None:
+        messages = [dict(row) for row in data]
+    else:
+        messages = ""
+    return jsonify(messages)
+    
+
+
+@app.route("/send_message/<int:chat_id>", methods=["POST"])
+@login_required
+def send_message(chat_id):
+    if request.method == "POST":
+        message = request.form.get("message")
+        if message == "":
+            return ""
+        con = get_db()
+        cur = con.cursor()
+        cur.execute(
+            "INSERT INTO messages(chat_id, sender_id, timestamp, message) " 
+            "VALUES(?, ?, ?, ?)",
+            (chat_id, session["user_id"], time.time(), message,)
+        )
+        con.commit()
+        return ""

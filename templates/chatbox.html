@@ -1,0 +1,76 @@
+{% extends "layout.html" %}
+
+{% block title %}
+Home
+{% endblock %}
+{% block script %}
+<script>
+    document.addEventListener("DOMContentLoaded", async () => {
+        
+        let latestId = 0;
+        const container = document.querySelector(".container#messages");
+        const input = document.querySelector("#send-message-input");
+        input.addEventListener('input', () => {
+            const button = document.querySelector("#send-message-button");
+            button.disabled = input.value.trim() === '';
+        });
+        const profilePictures = await loadProfilePictures();
+        loadMessages();
+        setInterval(loadMessages, 2000);
+
+        const form = document.querySelector("#send-message");
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            
+            const response = await fetch(form.action, {
+                method: "POST",
+                body: new FormData(form)
+            })
+            const input = document.querySelector("#send-message-input");
+            input.value = "";
+        })
+
+        async function loadMessages() {
+            const response = await fetch(`/messages/{{chat_id}}?after=${latestId}`);
+            const messages = await response.json();
+            if (messages.length > 0) {
+                latestId = messages[messages.length - 1]["id"];
+            }
+            // if (container.firstElementChild !== null) {
+                // container.innerHTML = "";
+            // }
+
+            for (message of messages) {
+                const div = document.createElement("div");
+                const img = document.createElement("img")
+                const p = document.createElement("p")
+                p.textContent = message["message"];
+                console.log(profilePictures)
+                img.src = `../static/users-profile-images/${profilePictures[`${message['sender_id']}`]}`
+                img.classList.add("profile-picture")
+                div.classList.add("sub-container")
+                container.appendChild(div);
+                div.appendChild(img)
+                div.appendChild(p)
+            }
+        }
+
+        async function loadProfilePictures() {
+            const response = await fetch("/load_profile_pictures/{{chat_id}}");
+            const profilePictures = await response.json();
+            return profilePictures;
+        }
+        
+    })
+</script>
+{% endblock %}
+
+{% block body %}
+<div class="container" id="messages">
+    
+</div>
+<form id="send-message" action="/send_message/{{chat_id}}" method="POST">
+    <input id="send-message-input" autocomplete="off" autofocus placeholder="Send Message" name="message" type="text">
+    <button id="send-message-button" type="submit" disabled>Send</button>
+</form>
+{% endblock %}

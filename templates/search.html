@@ -9,7 +9,7 @@ Search
         const form = document.querySelector(".search-input");
         const input = document.querySelector(".input");
         form.addEventListener("submit", async function(event) {   
-            event.preventDefault()
+            event.preventDefault();
             query = input.value;
             const response = await fetch(`/search?username=${query}`);
             const users = await response.json();
@@ -21,8 +21,8 @@ Search
                 const a = document.createElement("a");
                 a.href = `/profile/${user["id"]}`;
                 a.textContent = user["username"];
-                results.appendChild(li)
-                li.appendChild(a)
+                results.appendChild(li);
+                li.appendChild(a);
             }
         });
     });

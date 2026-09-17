@@ -6,6 +6,10 @@ import secrets
 import time
 from datetime import datetime, timezone
 import os
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 from helpers import login_required, get_db
 

@@ -75,14 +75,18 @@ Profile
 {% endblock %}
 
 {% block body %}
+
 <div class="container-profile">
     <img id="profile-img" src="{{ url_for('static', filename='users-profile-images/' ~ picture) }}">
+    {% if profile_id == session["user_id"] %}
     <form id="profile-upload" action="/profile-upload" method="POST" enctype="multipart/form-data">
         <input type="file" name="profile_picture">
         <button type="submit">Upload</button>
     </form>
+    {% endif %}
     <p>username: {{ username }}</p>
 </div>
+
 <div class="status">
     <form action="/request" method="POST">
         <input id="user-id" type="hidden" name="sender_id" value="{{ session['user_id'] }}">

@@ -13,8 +13,11 @@
     <body>
         {% if session["user_id"] %}
         <nav>
-            <div>
+            <div class="container" id="navbar">
                 <h1 class="logo">Hollowline</h1>
+                <button class="noti" data-notification="{{}}">
+                    <image id="noti-icon" src="../static/notification-bell-icon.png">
+                </button>
             </div>
             <ul>
                 <li><a href="{{url_for('index')}}">Home</a></li>

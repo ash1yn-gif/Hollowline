@@ -30,7 +30,7 @@ nav ul {
     padding: 0;
 }
 
-nav ul li,
+nav ul li ,
 a {
     font-size: 1.1em;
     font-weight: 600;
@@ -214,12 +214,25 @@ nav .logout {
     justify-content: space-between;
 }
 
-.container#navbar .noti {
+.container#navbar .notification.container {
     display: flex;
     align-self: center;
+    flex-direction: column;
+    position: relative;
+}
+
+.container#navbar .noti {
     background-color: transparent;
     border-color: transparent;
+    border-radius: 16px;
     position: relative;
+    transition: background-color 0.2s ease;
+}
+
+.container#navbar .noti:hover {
+    cursor: pointer;
+    background-color: #000000;
+    
 }
 
 .container#navbar .noti #noti-icon {
@@ -228,20 +241,63 @@ nav .logout {
     
 }
 
-#noti-amount {
-    color: white;
-}
-
 .noti::after {
-    content: "1";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap:wrap;
+    content: attr(data-notification);
     color: rgb(255, 231, 231);
     background-color: rgb(228, 32, 32);
-    width: 1em;
-    height: 1em;
+    min-width: 1em;
+    min-height: 1em;
     border-radius: 5em;
     position: absolute;
     right: -2px;
     bottom: -4px;
+}
+
+.noti[data-notification="0"]::after {
+    display: none;
+}
+
+.notification-popup {
+    display: none;
+}
+
+.notification-popup.show {
+    display: block;
+    position: absolute;
+    background-color: #181A20;
+    top: 40px;
+    right: 0;
+    margin-right: 1em;
+    border: 1px solid #ccd4db;
+    border-radius: 1em;
+}
+
+.notification-popup
+ .sub-container
+ .sub-container.friend-requests {
+    display: flex;
+    flex-direction: column;
+}
+
+.sub-container.friend-requests 
+.sub-container {
+    display: flex;
+    justify-content: space-around;
+    padding-left: 10px;
+}
+
+.sub-container.friend-requests
+.sub-container p {
+    min-width: 15em;
+}
+
+.sub-container.friend-requests
+.sub-container a {
+    display: flex;
 }
 
 /* Profile.html */
@@ -264,6 +320,8 @@ nav .logout {
     align-items: start;
 }
 
+/* chatbox */
+
 .container#messages {
     margin: 0.5em;
 }
@@ -273,7 +331,7 @@ nav .logout {
     gap: 0.3em;
 }
 
-.container#messages .profile-picture {
+.container#messages .profile-picture, .notification-popup .profile-picture {
     width: 2.2em;
     height: 2.2em;
     align-self: center;

@@ -9,15 +9,63 @@
         <script>
         </script>
         {% endblock %}
+        <script>
+            document.addEventListener("DOMContentLoaded", () => {
+                
+                notification();
+                setInterval(notification, 30000)
+                
+
+                async function notification() {
+                    const response = await fetch("/notification")
+                    const data = await response.json()
+                    const notiAmount = document.querySelector(".noti")
+                    notiAmount.dataset.notification = data.length
+                    const ui = document.querySelector(".friend-requests")
+                    ui.innerHTML = "";
+                    for (const row of data) {
+                        const notiContainer = document.querySelector(".sub-container.friend-requests")
+                        const img = document.createElement("img")
+                        const div = document.createElement("div")
+                        const p = document.createElement("p")
+                        const a = document.createElement("a")
+                        img.src = `../static/users-profile-images/${row.profile_picture}`
+                        a.href = `/profile/${row.sender_id}`
+                        img.classList.add("profile-picture")
+                        div.classList.add("sub-container")
+                        p.textContent = "has sent you a friend request!"
+                        notiContainer.appendChild(div);
+                        div.appendChild(a)
+                        a.appendChild(img)
+                        div.appendChild(p)
+                    }
+                }
+
+                const notiButton = document.querySelector(".noti")
+                notiButton.addEventListener("click", () => {
+                    const ui = document.querySelector(".notification-popup")
+                    
+                    ui.classList.toggle("show")
+                })
+            })
+        </script>
     </head>
     <body>
         {% if session["user_id"] %}
         <nav>
             <div class="container" id="navbar">
-                <h1 class="logo">Hollowline</h1>
-                <button class="noti" data-notification="{{}}">
-                    <image id="noti-icon" src="../static/notification-bell-icon.png">
-                </button>
+                <h1 class="logo">Hollowline</h1>  
+                <div class="notification container">
+                    <button class="noti" data-notification="">
+                        <image id="noti-icon" src="../static/notification-bell-icon.png">
+                    </button>
+                    <div class="notification-popup">
+                        <div class="sub-container">
+                            <div class="sub-container friend-requests">
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
             <ul>
                 <li><a href="{{url_for('index')}}">Home</a></li>

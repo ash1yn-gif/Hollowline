@@ -539,3 +539,20 @@ def send_message(chat_id):
         )
         con.commit()
         return ""
+
+@app.route("/notification")
+@login_required
+def notifications():
+    con = get_db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT sender_id, status, profile_picture "
+        "FROM friend_requests "
+        "JOIN users ON friend_requests.sender_id = users.id "
+        "WHERE receiver_id = ? AND status = 'pending'",
+        (session["user_id"],)
+    )
+    data = cur.fetchall()
+    data = [dict(row) for row in data]
+    print(data)
+    return jsonify(data)

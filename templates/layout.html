@@ -9,6 +9,7 @@
         <script>
         </script>
         {% endblock %}
+        {% if session["user_id"] %}
         <script>
             document.addEventListener("DOMContentLoaded", () => {
                 
@@ -30,6 +31,7 @@
                         const p = document.createElement("p")
                         const a = document.createElement("a")
                         img.src = `../static/users-profile-images/${row.profile_picture}`
+                        img.alt = "Profile of a user"
                         a.href = `/profile/${row.sender_id}`
                         img.classList.add("profile-picture")
                         div.classList.add("sub-container")
@@ -49,6 +51,7 @@
                 })
             })
         </script>
+        {% endif %}
     </head>
     <body>
         {% if session["user_id"] %}

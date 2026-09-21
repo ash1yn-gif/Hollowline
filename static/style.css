@@ -1,3 +1,13 @@
+* {
+    box-sizing: border-box;
+}
+
+input:focus,
+button:focus {
+    border: 1px solid #fffcf3;
+    outline: none;
+}
+
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
     background-color: #0D0E12;
@@ -62,7 +72,7 @@ nav .logout {
     border-radius: 2em 0 0 2em;
 }
 
-.sub-container p {
+.sub-container.new p {
     width: 8.4em;
     text-align: center;
 }
@@ -89,8 +99,8 @@ nav .logout {
 }
 
 .sub-container input {
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
-    border-radius: 6px 12px 2px 12px
+    box-shadow: inset 0 2px 6px rgba(10, 43, 34, 0.8);
+    border-radius: 6px 12px 2px 12px;
 }
 
 .sub-container#loginregister {
@@ -112,7 +122,7 @@ nav .logout {
     max-width: 40vh;
 }
 
-.sub-container.login p {
+.sub-container.login .quote p {
     font-style: italic;
     font-size: 1.4em;
     color: #c1cbd8;
@@ -141,7 +151,7 @@ nav .logout {
 .sub-container.login input {
     color: #C1BDB0;
     background-color: #222630;
-    border-color: #252525;
+    border-color: #4d4c4c;
     height: 3.5vh;
     width: 30vh;
     border-radius: 6px;
@@ -154,7 +164,7 @@ nav .logout {
     align-self: center;
     border-radius: 1.2em;
     color: white;
-    border: #c1cbd8;
+    border-color: transparent;
 }
 
 .sub-container.new a {
@@ -320,6 +330,13 @@ nav .logout {
     align-items: start;
 }
 
+.error-input {
+    color: red;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+}
+
 /* chatbox */
 
 .container#messages {
@@ -392,7 +409,7 @@ nav .logout {
         margin-top: 1.5em;
     }
 
-    .sub-container.login p {
+    .sub-container.login .quote p {
         font-size: 1.2em;
     }
 

@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, request, session, jsonify
+from flask import Flask, render_template, redirect, request, session, jsonify, flash
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 import sqlite3
@@ -59,11 +59,16 @@ def login():
         # Clear session before user login
         session.clear()
 
+        info = {}
+
         if not request.form.get("username"):
-            return render_template("error.html", error="Please enter a username")
+            info["username"] = "MISSING_USERNAME"
 
         if not request.form.get("password"):
-            return render_template("error.html", error="Please enter a password")
+            info["password"] = "MISSING_PASSWORD"
+
+        if info:
+            return info
 
         username = request.form.get("username")
         password = request.form.get("password")
@@ -78,7 +83,8 @@ def login():
             return redirect("/register")
 
         if not check_password_hash(data["hash"], password):
-            return render_template("error.html", error="username/password is incorrect!")
+            info["password"] = "Password is Incorrect"
+            return info
 
         session["user_id"] = data["id"]
         
@@ -96,31 +102,44 @@ def logout():
 
 
 
-@app.route("/register", methods=["GET", "POST"])
+@app.route("/register", methods=["POST", "GET"])
 def register():
     if request.method == "POST":
         username = request.form.get("username")
+        info = {}
         if not username:
-            return render_template("error.html", error="Please enter a username")
+            info["username"] = "MISSING_USERNAME"
 
         if not request.form.get("password"):
-            return render_template("error.html", error="Please enter a password")
+            info["password"] = "MISSING_PASSWORD"
 
         if not request.form.get("confirmation"):
-            return render_template("error.html", error="Please retype your password!")
+            info["confirmation"] = "MISSING_CONFIRMATION"
+
+        if info:
+            info["status"] = "failed"
+            return info
+
+        if len(username) < 3:
+            info["username"] = "Username Must Be Longer Than 2 characters"
+            info["status"] = "failed"
+            return info
 
         if request.form.get("password") != request.form.get("confirmation"):
-            return render_template("error.html")
+            info["confirmation"] = "PASSWORD DOES NOT MATCH"
+            info["status"] = "failed"
+            return info
 
         con = get_db()
         cur = con.cursor()
-        info = cur.execute(
+        data = cur.execute(
             "SELECT username FROM users WHERE username = ?",
             (username,)
         )
-        check = info.fetchone()
+        check = data.fetchone()
         if check:
-            return render_template("error.html", error="username already in use!")
+            info["username"] = "USERNAME ALREADY EXISTS!"
+            return info
         
         hash = generate_password_hash(request.form.get("password"), method="scrypt", salt_length=16)
         cur.execute(
@@ -128,7 +147,9 @@ def register():
               (username, hash,)
               )
         con.commit()
-        return redirect("/")
+        return {
+            "status": "success"
+        }
     else:
         return render_template("login-signup.html", login=False)
 
@@ -189,6 +210,7 @@ def search():
 
 
 
+# Friend_requests
 @app.route("/request", methods=["POST"])
 @login_required
 def requestf():

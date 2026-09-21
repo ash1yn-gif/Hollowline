@@ -4,6 +4,89 @@
 Login/Register
 {% endblock %}
 
+{% block script %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        
+        document.addEventListener("submit", async (e) => {
+            e.preventDefault()
+            const form = e.target
+            const info = await formSubmit(form)
+            console.log(info)
+            if (info["status"] === "failed") {
+                errorOutput(info)
+            }
+            if (info["status"] === "success") {
+                window.location.href = "/login"
+            }   
+        })
+
+
+
+    })
+
+    function errorOutput(info) {
+
+        // Remove exisitng errors elements first
+        removeErrorsP()
+
+        for (const[field, error] of Object.entries(info)) {
+            const p = document.createElement("p")
+            p.textContent = error
+            p.classList.add("error-input")
+            const input = document.querySelector(`[name="${field}"]`)
+            const div = input.parentElement
+            console.log(input)
+            div.appendChild(p)
+            if (field === "password") {
+                input.value = ""
+            }
+            input.style.borderColor = "red"
+        }
+        setTimeout(removeErrorsP, 2000)
+    }
+
+    function removeErrorsP() {
+        const divs = document.querySelectorAll(".input-container")
+        divs.forEach((div) => {
+            const ps = div.querySelectorAll("p")
+            ps.forEach((p) => {
+                p.remove()
+            })
+        })
+        const inputs = document.querySelectorAll(".input-container input")
+        inputs.forEach((input) => {
+            input.style.borderColor = "#252525"
+        })
+    }
+
+    async function formSubmit(form) {
+        let response;
+        console.log(form.action)
+        if (form.action.includes("/register")) { 
+            response = await fetch("/register", {
+                method: "POST",
+                body: new FormData(form)
+            }) 
+        }
+        else {
+            response = await fetch("/login", {
+                method: "POST",
+                body:new FormData(form)
+            })
+        }
+        const data = await response.json()
+
+        if (!data) {
+            form.reset()
+        }
+        return data;
+    }
+
+</script>
+
+{% endblock %}
+
 {% block login_register %}
     {{ super() }}
     {% if login %}
@@ -22,8 +105,8 @@ Login/Register
                 <hr>
             </div>
             <form action="/login" method="POST">
-                <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
-                <input autocomplete="off" placeholder="Password" name="password" type="password">
+                <div class="input-container"><input autocomplete="off" autofocus placeholder="Username" name="username" type="text"></div>
+                <div class="input-container"><input autocomplete="off" placeholder="Password" name="password" type="password"></div>
                 <button type="submit">Login</button>
             </form>
         </div>
@@ -41,9 +124,9 @@ Login/Register
             <hr>
         </div>
         <form action="/register" method="POST">
-            <input autocomplete="off" autofocus placeholder="Username" name="username" type="text">
-            <input autocomplete="off" placeholder="Password" name="password" type="password">
-            <input autocomplete="off" placeholder="Confirmation" name="confirmation" type="password">
+            <div class="input-container"><input autocomplete="off" autofocus placeholder="Username" name="username" type="text"></div>
+            <div class="input-container"><input autocomplete="off" placeholder="Password" name="password" type="password"></div>
+            <div class="input-container"><input autocomplete="off" placeholder="Confirmation" name="confirmation" type="password"></div>
             <button type="submit">Register</button>
         </form>
         <div class="sub-container new">

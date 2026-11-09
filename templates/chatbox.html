@@ -1,55 +1,104 @@
-{% extends "layout.html" %}
-
-{% block title %}
-Home
-{% endblock %}
-{% block script %}
-<script>
+{% extends "layout.html" %} {% block title %} Conversation {% endblock %} {% block
+script %}
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script>
     document.addEventListener("DOMContentLoaded", async () => {
-        
         let latestId = 0;
+        const renderedMessageIds = new Set();
+        const chatId = {{ chat_id|tojson }};
         const container = document.querySelector(".container#messages");
         const input = document.querySelector("#send-message-input");
-        input.addEventListener('input', () => {
-            const button = document.querySelector("#send-message-button");
-            button.disabled = input.value.trim() === '';
-        });
-        const profilePictures = await loadProfilePictures();
-        loadMessages();
-        setInterval(loadMessages, 2000);
-
+        const button = document.querySelector("#send-message-button");
         const form = document.querySelector("#send-message");
+
+        function updateComposer() {
+            button.disabled = input.value.trim() === "";
+            input.style.height = "auto";
+            const styles = window.getComputedStyle(input);
+            const borders = parseFloat(styles.borderTopWidth) + parseFloat(styles.borderBottomWidth);
+            input.style.height = `${input.scrollHeight + borders}px`;
+        }
+
+        input.addEventListener("input", updateComposer);
+        input.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                if (input.value.trim() !== "") {
+                    form.requestSubmit();
+                }
+            }
+        });
+        updateComposer();
+        window.addEventListener("resize", updateComposer);
+
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
-            
-            const response = await fetch(form.action, {
+
+            await fetch(form.action, {
                 method: "POST",
-                body: new FormData(form)
-            })
-            const input = document.querySelector("#send-message-input");
+                body: new FormData(form),
+            });
             input.value = "";
-        })
+            updateComposer();
+            input.focus();
+        });
+
+        const profilePictures = await loadProfilePictures();
+        const usernames = await loadUsernames();
+        const header = document.querySelector("#with-who");
+        for (const username of usernames) {
+            header.textContent += " " + username + " ";
+        }
+
+        if (typeof io === "function") {
+            const socket = io();
+            socket.on("new_message", appendMessage);
+            socket.on("connect", () => {
+                socket.emit("join_chat", { chat_id: chatId }, (result) => {
+                    if (result?.status === "ok") {
+                        loadMessages();
+                    } else {
+                        console.error("Could not join this conversation.");
+                    }
+                });
+            });
+        } else {
+            console.warn("Socket.IO client unavailable; using periodic message refresh.");
+            loadMessages();
+            setInterval(loadMessages, 2000);
+        }
 
         async function loadMessages() {
             const response = await fetch(`/messages/{{chat_id}}?after=${latestId}`);
             const messages = await response.json();
-            if (messages.length > 0) {
-                latestId = messages[messages.length - 1]["id"];
+            for (const message of messages) {
+                appendMessage(message);
+            }
+        }
+
+        function appendMessage(message) {
+            if (renderedMessageIds.has(message.id)) {
+                return;
+            }
+            renderedMessageIds.add(message.id);
+            latestId = Math.max(latestId, message.id);
+
+            const emptyState = container.querySelector(".empty-state");
+            if (emptyState) {
+                emptyState.remove();
             }
 
-            for (message of messages) {
-                const div = document.createElement("div");
-                const img = document.createElement("img")
-                const p = document.createElement("p")
-                p.textContent = message["message"];
-                console.log(profilePictures)
-                img.src = `../static/users-profile-images/${profilePictures[`${message['sender_id']}`]}`
-                img.classList.add("profile-picture")
-                div.classList.add("sub-container")
-                container.appendChild(div);
-                div.appendChild(img)
-                div.appendChild(p)
-            }
+            const div = document.createElement("div");
+            const img = document.createElement("img");
+            const p = document.createElement("p");
+            p.textContent = message.message;
+            img.src = `../static/users-profile-images/${profilePictures[message.sender_id]}`;
+            img.alt = "";
+            img.classList.add("profile-picture");
+            div.classList.add("sub-container", "message-enter");
+            container.appendChild(div);
+            div.appendChild(img);
+            div.appendChild(p);
         }
 
         async function loadProfilePictures() {
@@ -57,17 +106,26 @@ Home
             const profilePictures = await response.json();
             return profilePictures;
         }
-        
-    })
-</script>
-{% endblock %}
 
-{% block body %}
-<div class="container" id="messages">
-    
-</div>
-<form id="send-message" action="/send_message/{{chat_id}}" method="POST">
-    <input id="send-message-input" autocomplete="off" autofocus placeholder="Send Message" name="message" type="text">
-    <button id="send-message-button" type="submit" disabled>Send</button>
-</form>
+        async function loadUsernames() {
+            const response = await fetch("/load_usernames/{{chat_id}}");
+            const usernames = await response.json();
+            return usernames;
+        }
+    });
+</script>
+{% endblock %} {% block body %}
+    <section class="page-content page-chat">
+        <header class="page-heading">
+            <h1 id="with-who">Chatting with</h1>
+        </header>
+        <div class="container" id="messages" role="log" aria-label="Conversation messages" aria-live="polite">
+            <p class="empty-state">No messages yet. Start the conversation below.</p>
+        </div>
+        <form id="send-message" action="/send_message/{{chat_id}}" method="POST">
+            <label class="visually-hidden" for="send-message-input">Your message</label>
+            <textarea id="send-message-input" autocomplete="off" autofocus placeholder="Write a message…" name="message" rows="2" aria-label="Your message"></textarea>
+            <button id="send-message-button" type="submit" disabled>Send</button>
+        </form>
+    </section>
 {% endblock %}

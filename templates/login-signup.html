@@ -4,89 +4,6 @@
 Login/Register
 {% endblock %}
 
-{% block script %}
-<script>
-    document.addEventListener("DOMContentLoaded", () => {
-        
-        document.addEventListener("submit", async (e) => {
-            e.preventDefault()
-            const form = e.target
-            const info = await formSubmit(form)
-            console.log(info)
-            if (info["status"] === "failed") {
-                errorOutput(info)
-            }
-            if (info["status"] === "success") {
-                window.location.href = "/login"
-            }   
-        })
-
-
-
-    })
-
-    function errorOutput(info) {
-
-        // Remove exisitng errors elements first
-        removeErrorsP()
-
-        for (const[field, error] of Object.entries(info)) {
-            const p = document.createElement("p")
-            p.textContent = error
-            p.classList.add("error-input")
-            const input = document.querySelector(`[name="${field}"]`)
-            const div = input.parentElement
-            console.log(input)
-            div.appendChild(p)
-            if (field === "password") {
-                input.value = ""
-            }
-            input.style.borderColor = "red"
-        }
-        setTimeout(removeErrorsP, 2000)
-    }
-
-    function removeErrorsP() {
-        const divs = document.querySelectorAll(".input-container")
-        divs.forEach((div) => {
-            const ps = div.querySelectorAll("p")
-            ps.forEach((p) => {
-                p.remove()
-            })
-        })
-        const inputs = document.querySelectorAll(".input-container input")
-        inputs.forEach((input) => {
-            input.style.borderColor = "#252525"
-        })
-    }
-
-    async function formSubmit(form) {
-        let response;
-        console.log(form.action)
-        if (form.action.includes("/register")) { 
-            response = await fetch("/register", {
-                method: "POST",
-                body: new FormData(form)
-            }) 
-        }
-        else {
-            response = await fetch("/login", {
-                method: "POST",
-                body:new FormData(form)
-            })
-        }
-        const data = await response.json()
-
-        if (!data) {
-            form.reset()
-        }
-        return data;
-    }
-
-</script>
-
-{% endblock %}
-
 {% block login_register %}
     {{ super() }}
     {% if login %}
@@ -99,40 +16,58 @@ Login/Register
         <div class="sub-sub-container">
             <h1 class="logo">Hollowline</h1>
             <h1>Welcome Back</h1>
+            <p class="auth-guidance" id="login-guidance">Sign in with your Hollowline username and password.</p>
             <div class="divider">
                 <hr>
                 <span>Login</span>
                 <hr>
             </div>
-            <form action="/login" method="POST">
-                <div class="input-container"><input autocomplete="off" autofocus placeholder="Username" name="username" type="text"></div>
-                <div class="input-container"><input autocomplete="off" placeholder="Password" name="password" type="password"></div>
-                <button type="submit">Login</button>
+            <form action="/login" method="POST" aria-describedby="login-guidance">
+                <div class="input-container">
+                    <label class="visually-hidden" for="login-username">Username</label>
+                    <input id="login-username" autocomplete="username" autofocus placeholder="Username" name="username" type="text" required>
+                </div>
+                <div class="input-container">
+                    <label class="visually-hidden" for="login-password">Password</label>
+                    <input id="login-password" autocomplete="current-password" placeholder="Password" name="password" type="password" required>
+                </div>
+                <button class="form-submit" type="submit">Login</button>
             </form>
         </div>
         <div class="sub-container new">
             <p class="register">New to Hollowline?</p>
-            <a href="/register">Register</a>
+            <a class="button" href="/register">Register</a>
         </div>
     </div>
     {% else %}
     <div class="sub-container login">
         <h1>Hello.., Stranger</h1>
+        <p class="auth-guidance" id="register-guidance">Choose a username with at least 3 characters, then create and confirm your password.</p>
         <div class="divider">
             <hr>
             <span>Register</span>
             <hr>
         </div>
-        <form action="/register" method="POST">
-            <div class="input-container"><input autocomplete="off" autofocus placeholder="Username" name="username" type="text"></div>
-            <div class="input-container"><input autocomplete="off" placeholder="Password" name="password" type="password"></div>
-            <div class="input-container"><input autocomplete="off" placeholder="Confirmation" name="confirmation" type="password"></div>
-            <button type="submit">Register</button>
+        <form action="/register" method="POST" aria-describedby="register-guidance">
+            <div class="input-container">
+                <label class="visually-hidden" for="register-username">Username</label>
+                <input id="register-username" autocomplete="username" autofocus placeholder="Username" name="username" type="text" minlength="3" required>
+            </div>
+            <div class="input-container">
+                <label class="visually-hidden" for="register-password">Password</label>
+                <input id="register-password" autocomplete="new-password" placeholder="Password" name="password" type="password" required>
+            </div>
+            <div class="input-container">
+                <label class="visually-hidden" for="register-confirmation">Confirm password</label>
+                <input id="register-confirmation" autocomplete="new-password" placeholder="Confirmation" name="confirmation" type="password" required>
+            </div>
+            <button class="form-submit" type="submit">Register</button>
         </form>
         <div class="sub-container new">
             <p class="register">Already Registered?</p>
-            <a href="/login">Login</a>
+            <a class="button" href="/login">Login</a>
         </div>
     </div>
     {% endif %}
+    <script src="../static/js/login-signup.js"></script>
 {% endblock %}

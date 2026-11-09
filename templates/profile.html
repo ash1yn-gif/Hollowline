@@ -18,7 +18,6 @@ Profile
             const sender_id = data["sender_id"]
             const receiver_id = data["receiver_id"]
             if (sessionUserId === profile_id) {
-                console.log(session["user_id"], profile_id)
                 return;
             }
             editButton(status, direction, sender_id, receiver_id)
@@ -26,7 +25,6 @@ Profile
         function editButton(status, direction, sender_id, receiver_id) {
             const friButton = document.querySelector("#fri-request");
             const cancelButton = document.querySelector("#cancel-request");
-            console.log(status)
             if (status === "pending") {
                 friPending(friButton, cancelButton, direction, sender_id, receiver_id);
             } 
@@ -76,18 +74,24 @@ Profile
 
 {% block body %}
 
+<section class="page-content page-profile">
 <div class="container-profile">
-    <img id="profile-img" src="{{ url_for('static', filename='users-profile-images/' ~ picture) }}">
+    <img id="profile-img" src="{{ url_for('static', filename='users-profile-images/' ~ picture) }}" alt="Profile picture for {{ username }}">
+    <div class="profile-details">
+        <h1>{{ username }}</h1>
+        <p>Hollowline member</p>
+    </div>
     {% if profile_id == session["user_id"] %}
     <form id="profile-upload" action="/profile-upload" method="POST" enctype="multipart/form-data">
-        <input type="file" name="profile_picture">
+        <label for="profile-picture">Update your profile picture</label>
+        <input id="profile-picture" type="file" name="profile_picture" accept="image/*">
+        <p class="field-guidance">Choose an image file to personalize your profile.</p>
         <button type="submit">Upload</button>
     </form>
     {% endif %}
-    <p>username: {{ username }}</p>
 </div>
 
-<div class="status">
+<div class="status" aria-label="Friend status">
     <form action="/request" method="POST">
         <input id="user-id" type="hidden" name="sender_id" value="{{ session['user_id'] }}">
         <input id="profile-id" type="hidden" name="receiver_id" value="{{ profile_id }}">
@@ -100,4 +104,5 @@ Profile
         <button id="cancel-request" type="submit" hidden>Cancel</button>
     </form>
 </div>
+</section>
 {% endblock %}

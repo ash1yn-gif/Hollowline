@@ -5,11 +5,20 @@ Home
 {% endblock %}
 
 {% block body %}
-<div class="container">
-    {% for friend in friends %}
-        <div class="friend">
-            <p><a href="/chat/{{ friend['chat_id']}}">{{ friend["username"] }}</a> | friends</p>
-        </div>
-    {% endfor %}
+<div class="page-content page-home">
+    <header class="page-heading">
+        <h1>Your conversations</h1>
+        <p>Choose a friend to open your conversation, or find someone new with Search.</p>
+    </header>
+    <div class="friend-list">
+        {% for friend in friends %}
+            <article class="friend">
+                <a href="{{ url_for('chatbox', chat_id=friend['chat_id']) }}">{{ friend["username"] }}</a>
+                <span>Friend</span>
+            </article>
+        {% else %}
+            <p class="empty-state">Your conversations will appear here when you connect with someone. Use Search to find people.</p>
+        {% endfor %}
+    </div>
 </div>
 {% endblock %}

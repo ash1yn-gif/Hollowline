@@ -5,5 +5,14 @@ Error
 {% endblock %}
 
 {% block body %}
-Error {{ error }}
+<section class="page-content error-page" role="alert">
+    <div class="error-mark" aria-hidden="true">!</div>
+    <h1>Something went wrong</h1>
+    <p>{{ error or "The page could not be completed. Please try again." }}</p>
+    {% if session.get("user_id") %}
+    <a class="button" href="{{ url_for('index') }}">Return home</a>
+    {% else %}
+    <a class="button" href="{{ url_for('login') }}">Back to login</a>
+    {% endif %}
+</section>
 {% endblock %}

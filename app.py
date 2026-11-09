@@ -1,6 +1,7 @@
 from flask import Flask, render_template, redirect, request, session, jsonify, flash
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
+from flask_socketio import SocketIO, join_room
 import sqlite3
 import secrets
 import time
@@ -19,6 +20,7 @@ app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_TYPE"] = "filesystem"
 Session(app)
+socketio = SocketIO(app, async_mode="threading", manage_session=False)
 
 
 @app.after_request
@@ -68,6 +70,7 @@ def login():
             info["password"] = "MISSING_PASSWORD"
 
         if info:
+            info["status"] = "failed"
             return info
 
         username = request.form.get("username")
@@ -84,11 +87,14 @@ def login():
 
         if not check_password_hash(data["hash"], password):
             info["password"] = "Password is Incorrect"
+            info["status"] = "failed"
             return info
 
         session["user_id"] = data["id"]
         
-        return redirect("/")
+        return {
+            "status": "success"
+        }
     else:
         return render_template("login-signup.html", login=True)
 
@@ -139,6 +145,7 @@ def register():
         check = data.fetchone()
         if check:
             info["username"] = "USERNAME ALREADY EXISTS!"
+            info["status"] = "failed"
             return info
         
         hash = generate_password_hash(request.form.get("password"), method="scrypt", salt_length=16)
@@ -490,25 +497,37 @@ def profile_upload():
 @app.route("/chat/<int:chat_id>")
 @login_required
 def chatbox(chat_id):
-    chat_id = int(chat_id)
+    if not is_chat_member(chat_id, session["user_id"]):
+        return render_template("error.html", error="SOMETHING WENT WRONG!")
+    return render_template("chatbox.html", chat_id=chat_id)
+
+
+def is_chat_member(chat_id, user_id):
     con = get_db()
     cur = con.cursor()
     cur.execute(
-        "SELECT s1.chat_id FROM chat_members AS s1 "
-        "JOIN chat_members AS s2 ON s1.chat_id = s2.chat_id "
-        "WHERE s1.user_id = ? AND s2.user_id = (SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ?)",
-        (session["user_id"], chat_id, session["user_id"],)
-        )
-    data = cur.fetchone()
-    if chat_id != data["chat_id"]:
-        return render_template("error.html", error="SOMETHING WENT WRONG!")
-    
-    return render_template("chatbox.html", messages=messages, chat_id=chat_id)
+        "SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?",
+        (chat_id, user_id)
+    )
+    return cur.fetchone() is not None
+
+
+@socketio.on("join_chat")
+def join_chat(data):
+    chat_id = data.get("chat_id") if isinstance(data, dict) else None
+    if not session.get("user_id") or type(chat_id) is not int:
+        return {"status": "error"}
+    if not is_chat_member(chat_id, session["user_id"]):
+        return {"status": "error"}
+    join_room(str(chat_id))
+    return {"status": "ok"}
 
 
 @app.route("/load_profile_pictures/<int:chat_id>")
 @login_required
 def load_profile_pictures(chat_id):
+    if not is_chat_member(chat_id, session["user_id"]):
+        return {"error": "Conversation not found"}, 403
     con = get_db()
     cur = con.cursor()
     cur.execute(
@@ -525,23 +544,39 @@ def load_profile_pictures(chat_id):
     print(profile_pictures)
     return profile_pictures
 
+@app.route("/load_usernames/<int:chat_id>")
+@login_required
+def load_username(chat_id):
+    if not is_chat_member(chat_id, session["user_id"]):
+        return {"error": "Conversation not found"}, 403
+    con = get_db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT username FROM users "
+        "JOIN chat_members ON users.id = chat_members.user_id "
+        "WHERE chat_id = ? AND chat_members.user_id != ?",
+        (chat_id, session["user_id"],)
+    )
+    data = cur.fetchall()
+    usernames = [list(row) for row in data]
+    return usernames
+
 
 @app.route("/messages/<int:chat_id>")
 @login_required
 def messages(chat_id):
-    latest_id = request.args.get("after")
+    if not is_chat_member(chat_id, session["user_id"]):
+        return {"error": "Conversation not found"}, 403
+    latest_id = request.args.get("after", 0, type=int)
     con = get_db()
     cur = con.cursor()
     cur.execute(
-        "SELECT id, message, sender_id, timestamp FROM messages WHERE chat_id = ? AND id > ? ORDER BY timestamp",
+        "SELECT id, message, sender_id, timestamp FROM messages "
+        "WHERE chat_id = ? AND id > ? ORDER BY id",
         (chat_id, latest_id)
     )
     data = cur.fetchall()
-    if data is not None:
-        messages = [dict(row) for row in data]
-    else:
-        messages = ""
-    return jsonify(messages)
+    return jsonify([dict(row) for row in data])
     
 
 
@@ -549,17 +584,27 @@ def messages(chat_id):
 @login_required
 def send_message(chat_id):
     if request.method == "POST":
+        if not is_chat_member(chat_id, session["user_id"]):
+            return {"error": "Conversation not found"}, 403
         message = request.form.get("message")
-        if message == "":
+        if not message:
             return ""
+        timestamp = time.time()
         con = get_db()
         cur = con.cursor()
         cur.execute(
             "INSERT INTO messages(chat_id, sender_id, timestamp, message) " 
             "VALUES(?, ?, ?, ?)",
-            (chat_id, session["user_id"], time.time(), message,)
+            (chat_id, session["user_id"], timestamp, message,)
         )
+        message_data = {
+            "id": cur.lastrowid,
+            "message": message,
+            "sender_id": session["user_id"],
+            "timestamp": timestamp,
+        }
         con.commit()
+        socketio.emit("new_message", message_data, to=str(chat_id))
         return ""
 
 @app.route("/notification")
@@ -578,3 +623,7 @@ def notifications():
     data = [dict(row) for row in data]
     print(data)
     return jsonify(data)
+
+
+if __name__ == "__main__":
+    socketio.run(app)

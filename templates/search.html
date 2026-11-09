@@ -8,21 +8,31 @@ Search
     document.addEventListener("DOMContentLoaded", function() {
         const form = document.querySelector(".search-input");
         const input = document.querySelector(".input");
-        form.addEventListener("submit", async function(event) {   
+        const results = document.querySelector(".results");
+        const status = document.querySelector(".search-status");
+        form.addEventListener("submit", async function(event) {
             event.preventDefault();
-            query = input.value;
-            const response = await fetch(`/search?username=${query}`);
-            const users = await response.json();
-            console.log(users);
-            const results = document.querySelector(".results");
-            results.innerHTML = ""
-            for (const user of users) {
-                const li = document.createElement("li");
-                const a = document.createElement("a");
-                a.href = `/profile/${user["id"]}`;
-                a.textContent = user["username"];
-                results.appendChild(li);
-                li.appendChild(a);
+            status.textContent = "Searching…";
+            results.replaceChildren();
+            try {
+                const response = await fetch(`/search?username=${encodeURIComponent(input.value.trim())}`);
+                if (!response.ok) {
+                    throw new Error("Search request failed.");
+                }
+                const users = await response.json();
+                for (const user of users) {
+                    const li = document.createElement("li");
+                    const a = document.createElement("a");
+                    a.href = `/profile/${user.id}`;
+                    a.textContent = user.username;
+                    li.appendChild(a);
+                    results.appendChild(li);
+                }
+                status.textContent = users.length
+                    ? `${users.length} ${users.length === 1 ? "person" : "people"} found.`
+                    : "No matches yet. Try another username.";
+            } catch {
+                status.textContent = "Search could not be completed. Please try again.";
             }
         });
     });
@@ -31,12 +41,18 @@ Search
 
 
 {% block body %}
-<form class="search-input">
-    <input class="input" autocomplete="off" placeholder="Search" name="username" type="text">
-    <div>
+<section class="page-content page-search">
+    <header class="page-heading">
+        <h1>Find people</h1>
+        <p>Enter a username to find people on Hollowline. You can search by the start of a username.</p>
+    </header>
+    <form class="search-input" role="search">
+        <label class="visually-hidden" for="people-search">Username</label>
+        <input id="people-search" class="input" autocomplete="off" placeholder="Search usernames" name="username" type="search" required aria-describedby="search-guidance">
+        <p class="visually-hidden" id="search-guidance">Results match usernames that begin with your search.</p>
         <button type="submit">Search</button>
-    </div>
-</form>
-<ul class="results">
-</ul>
+    </form>
+    <p class="search-status" role="status" aria-live="polite"></p>
+    <ul class="results people-list" aria-label="Search results"></ul>
+</section>
 {% endblock %}

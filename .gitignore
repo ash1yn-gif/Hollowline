@@ -5,3 +5,5 @@ flask_session/
 hollowlines.db
 .env
 node_modules/
+ssh
+ssh.pub

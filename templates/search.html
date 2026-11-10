@@ -1,42 +1,104 @@
 {% extends "layout.html" %}
-{% block title %}
-Search
-{% endblock %}
+
+{% block title %}Find a soul — Hollowline{% endblock %}
 
 {% block script %}
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        const form = document.querySelector(".search-input");
-        const input = document.querySelector(".input");
-        form.addEventListener("submit", async function(event) {   
+    document.addEventListener("DOMContentLoaded", () => {
+        const form = document.querySelector("#search-form");
+        const input = document.querySelector("#search-name");
+        const results = document.querySelector("#search-results");
+        const status = document.querySelector("#search-status");
+        let searchTimer;
+        let searchVersion = 0;
+
+        form.addEventListener("submit", (event) => {
             event.preventDefault();
-            query = input.value;
-            const response = await fetch(`/search?username=${query}`);
-            const users = await response.json();
-            console.log(users);
-            const results = document.querySelector(".results");
-            results.innerHTML = ""
-            for (const user of users) {
-                const li = document.createElement("li");
-                const a = document.createElement("a");
-                a.href = `/profile/${user["id"]}`;
-                a.textContent = user["username"];
-                results.appendChild(li);
-                li.appendChild(a);
-            }
+            clearTimeout(searchTimer);
+            searchUsers(input.value);
         });
+
+        input.addEventListener("input", () => {
+            clearTimeout(searchTimer);
+            if (!input.value.trim()) {
+                searchVersion += 1;
+                results.replaceChildren();
+                status.textContent = "Start typing to find someone.";
+                return;
+            }
+            searchTimer = setTimeout(() => searchUsers(input.value), 220);
+        });
+
+        async function searchUsers(query) {
+            const version = ++searchVersion;
+            const params = new URLSearchParams({ username: query.trim() });
+            status.textContent = "Listening for names…";
+            results.replaceChildren();
+
+            try {
+                const response = await fetch(`/search?${params}`);
+                if (!response.ok) throw new Error("The search could not be completed.");
+                const users = await response.json();
+                if (version !== searchVersion) return;
+
+                if (users.length === 0) {
+                    status.textContent = "No souls found by that name.";
+                    return;
+                }
+
+                status.textContent = `${users.length} ${users.length === 1 ? "soul" : "souls"} found`;
+                for (const user of users) {
+                    const item = document.createElement("li");
+                    const link = document.createElement("a");
+                    const portrait = document.createElement("img");
+                    const details = document.createElement("span");
+                    const name = document.createElement("span");
+                    const caption = document.createElement("span");
+                    const arrow = document.createElement("span");
+
+                    item.className = "search-result";
+                    link.className = "search-result-link";
+                    link.href = `/profile/${encodeURIComponent(user.id)}`;
+                    portrait.className = "search-result-portrait";
+                    portrait.src = "{{ url_for('static', filename='users-profile-images/') }}" + encodeURIComponent(user.profile_picture);
+                    portrait.alt = "";
+                    details.className = "search-result-details";
+                    name.className = "search-result-name";
+                    name.textContent = user.username;
+                    caption.className = "search-result-caption";
+                    caption.textContent = "A soul among the living";
+                    arrow.className = "search-result-arrow";
+                    arrow.setAttribute("aria-hidden", "true");
+                    arrow.textContent = "↗";
+
+                    details.append(name, caption);
+                    link.append(portrait, details, arrow);
+                    item.append(link);
+                    results.append(item);
+                }
+            } catch (error) {
+                if (version === searchVersion) status.textContent = error.message;
+            }
+        }
     });
 </script>
 {% endblock %}
 
-
 {% block body %}
-<form class="search-input">
-    <input class="input" autocomplete="off" placeholder="Search" name="username" type="text">
-    <div>
-        <button type="submit">Search</button>
-    </div>
-</form>
-<ul class="results">
-</ul>
+<main class="search-page">
+    <header class="search-heading">
+        <h2>Find a <span>soul</span></h2>
+    </header>
+
+    <form id="search-form" class="grave-search-form" role="search">
+        <label class="sr-only" for="search-name">Search usernames</label>
+        <span class="search-mark" aria-hidden="true">⌕</span>
+        <input id="search-name" autocomplete="off" placeholder="Search by name..." name="username" type="search">
+        <button type="submit">Search <span aria-hidden="true">↗</span></button>
+    </form>
+
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Start typing to find someone.</p>
+    <ul id="search-results" class="search-results" aria-label="People matching your search"></ul>
+    <div class="search-horizon" aria-hidden="true"></div>
+</main>
 {% endblock %}

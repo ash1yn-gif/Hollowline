@@ -1,73 +1,137 @@
 {% extends "layout.html" %}
 
-{% block title %}
-Home
-{% endblock %}
+{% block title %}{{ friend_name }} — Hollowline{% endblock %}
+
 {% block script %}
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
 <script>
-    document.addEventListener("DOMContentLoaded", async () => {
-        
-        let latestId = 0;
-        const container = document.querySelector(".container#messages");
-        const input = document.querySelector("#send-message-input");
-        input.addEventListener('input', () => {
-            const button = document.querySelector("#send-message-button");
-            button.disabled = input.value.trim() === '';
-        });
-        const profilePictures = await loadProfilePictures();
-        loadMessages();
-        setInterval(loadMessages, 2000);
-
+    document.addEventListener("DOMContentLoaded", () => {
+        const chatId = {{ chat_id|tojson }};
+        const currentUserId = {{ session["user_id"]|tojson }};
+        const messageList = document.querySelector("#messages");
         const form = document.querySelector("#send-message");
-        form.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            
-            const response = await fetch(form.action, {
-                method: "POST",
-                body: new FormData(form)
-            })
-            const input = document.querySelector("#send-message-input");
-            input.value = "";
-        })
+        const input = document.querySelector("#send-message-input");
+        const sendButton = document.querySelector("#send-message-button");
+        const connectionStatus = document.querySelector("#connection-status");
+        const renderedMessageIds = new Set();
+        const socket = io();
 
-        async function loadMessages() {
-            const response = await fetch(`/messages/{{chat_id}}?after=${latestId}`);
-            const messages = await response.json();
-            if (messages.length > 0) {
-                latestId = messages[messages.length - 1]["id"];
-            }
+        input.addEventListener("input", () => {
+            sendButton.disabled = input.value.trim().length === 0;
+        });
 
-            for (message of messages) {
-                const div = document.createElement("div");
-                const img = document.createElement("img")
-                const p = document.createElement("p")
-                p.textContent = message["message"];
-                console.log(profilePictures)
-                img.src = `../static/users-profile-images/${profilePictures[`${message['sender_id']}`]}`
-                img.classList.add("profile-picture")
-                div.classList.add("sub-container")
-                container.appendChild(div);
-                div.appendChild(img)
-                div.appendChild(p)
-            }
+        socket.on("connect", () => {
+            connectionStatus.textContent = "The line is open";
+            connectionStatus.classList.add("is-connected");
+            socket.emit("join_chat", { chat_id: chatId }, (response) => {
+                if (!response || response.error) {
+                    connectionStatus.textContent = response?.error || "Could not join this conversation";
+                    return;
+                }
+                messageList.replaceChildren();
+                renderedMessageIds.clear();
+                response.messages.forEach(renderMessage);
+                scrollToLatest();
+            });
+        });
+
+        socket.on("disconnect", () => {
+            connectionStatus.textContent = "Reconnecting to the graveyard…";
+            connectionStatus.classList.remove("is-connected");
+        });
+
+        socket.on("connect_error", () => {
+            connectionStatus.textContent = "The line is quiet. Reconnecting…";
+            connectionStatus.classList.remove("is-connected");
+        });
+
+        socket.on("chat_message", renderMessage);
+
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            const message = input.value.trim();
+            if (!message || sendButton.disabled) return;
+            sendButton.disabled = true;
+            socket.emit("send_chat_message", { chat_id: chatId, message }, (response) => {
+                if (response?.error) {
+                    connectionStatus.textContent = response.error;
+                    input.focus();
+                    sendButton.disabled = false;
+                    return;
+                }
+                input.value = "";
+                input.focus();
+            });
+        });
+
+        function renderMessage(message) {
+            if (renderedMessageIds.has(message.id)) return;
+            renderedMessageIds.add(message.id);
+            messageList.querySelector(".chat-empty-state")?.remove();
+
+            const article = document.createElement("article");
+            const avatar = document.createElement("img");
+            const body = document.createElement("div");
+            const author = document.createElement("p");
+            const text = document.createElement("p");
+            const time = document.createElement("time");
+            const mine = Number(message.sender_id) === Number(currentUserId);
+
+            article.className = `chat-message${mine ? " is-mine" : ""}`;
+            avatar.className = "chat-avatar";
+            avatar.src = "{{ url_for('static', filename='users-profile-images/') }}" + encodeURIComponent(message.profile_picture);
+            avatar.alt = "";
+            body.className = "chat-message-body";
+            author.className = "chat-author";
+            author.textContent = mine ? "You" : message.username;
+            text.className = "chat-bubble";
+            text.textContent = message.message;
+            time.className = "chat-time";
+            const numericTimestamp = Number(message.timestamp);
+            const sentAt = Number.isFinite(numericTimestamp)
+                ? new Date(numericTimestamp * 1000)
+                : new Date(message.timestamp);
+            time.dateTime = sentAt.toISOString();
+            time.textContent = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+                .format(sentAt);
+
+            article.append(avatar, body);
+            body.append(author, text, time);
+            messageList.append(article);
+            scrollToLatest();
         }
 
-        async function loadProfilePictures() {
-            const response = await fetch("/load_profile_pictures/{{chat_id}}");
-            const profilePictures = await response.json();
-            return profilePictures;
+        function scrollToLatest() {
+            messageList.scrollTop = messageList.scrollHeight;
         }
-        
-    })
+    });
 </script>
 {% endblock %}
 
 {% block body %}
-<div class="container" id="messages">
-    
-</div>
-<form id="send-message" action="/send_message/{{chat_id}}" method="POST">
-    <input id="send-message-input" autocomplete="off" autofocus placeholder="Send Message" name="message" type="text">
-    <button id="send-message-button" type="submit" disabled>Send</button>
-</form>
+<main class="chat-page">
+    <header class="chat-heading">
+        <a class="back-to-graveyard" href="{{ url_for('index') }}" aria-label="Back to the graveyard">←</a>
+        <span class="chat-heading-stone" aria-hidden="true">✝</span>
+        <div>
+            <p class="eyebrow">A conversation beyond the veil</p>
+            <h2>{{ friend_name }}</h2>
+        </div>
+        <span id="connection-status" class="connection-status" role="status">Finding the line…</span>
+    </header>
+
+    <section id="messages" class="chat-messages" aria-label="Messages" aria-live="polite">
+        <div class="chat-empty-state">
+            <span aria-hidden="true">☾</span>
+            <p>It's peaceful here. Leave a little light.</p>
+        </div>
+    </section>
+
+    <form id="send-message" class="chat-composer">
+        <label class="sr-only" for="send-message-input">Your message</label>
+        <input id="send-message-input" autocomplete="off" maxlength="2000" autofocus placeholder="Whisper something..." name="message" type="text">
+        <button id="send-message-button" type="submit" disabled>Send <span aria-hidden="true">↗</span></button>
+    </form>
+    <p class="chat-footer-note">Somewhere, someone is listening.</p>
+</main>
 {% endblock %}

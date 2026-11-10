@@ -1,103 +1,96 @@
 {% extends "layout.html" %}
-{% block title %}
-Profile
-{% endblock %}
+
+{% block title %}{{ username }} — Hollowline{% endblock %}
 
 {% block script %}
+{% if profile_id != session["user_id"] %}
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        async function main() {
-            let profile_id = document.querySelector("#profile-id")
-            let sessionUserId = document.querySelector("#user-id")
-            profile_id = profile_id.value
-            sessionUserId = sessionUserId.value
-            const response = await fetch(`/fricheck?user_id=${profile_id}`);
-            const data = await response.json();
-            const status = data["status"];
-            const direction = data["direction"]
-            const sender_id = data["sender_id"]
-            const receiver_id = data["receiver_id"]
-            if (sessionUserId === profile_id) {
-                console.log(session["user_id"], profile_id)
-                return;
-            }
-            editButton(status, direction, sender_id, receiver_id)
-        }
-        function editButton(status, direction, sender_id, receiver_id) {
-            const friButton = document.querySelector("#fri-request");
-            const cancelButton = document.querySelector("#cancel-request");
-            console.log(status)
-            if (status === "pending") {
-                friPending(friButton, cancelButton, direction, sender_id, receiver_id);
-            } 
-            else if (status === "strangers") {
-                friStranger(friButton, cancelButton, direction)
-            }
-            else if (status === "friends") {
-                friFriends(friButton, cancelButton, direction);
-            }
-        }
+    document.addEventListener("DOMContentLoaded", async () => {
+        const profileId = {{ profile_id|tojson }};
+        const requestForm = document.querySelector("#friend-request-form");
+        const requestButton = document.querySelector("#friend-request-button");
+        const requestSender = requestForm.querySelector("[name='sender_id']");
+        const requestReceiver = requestForm.querySelector("[name='receiver_id']");
+        const cancelForm = document.querySelector("#friend-cancel-form");
+        const cancelButton = document.querySelector("#friend-cancel-button");
+        const cancelReceiver = cancelForm.querySelector("[name='receiver_id']");
+        const status = document.querySelector("#friend-status");
 
-        function friPending(friButton, cancelButton, direction, sender_id, receiver_id) {
-            if (direction === "sent") {
-                friButton.textContent = "Pending...";
-                friButton.disabled = true;
-                friButton.hidden = false;
+        try {
+            const response = await fetch(`/fricheck?user_id=${encodeURIComponent(profileId)}`);
+            if (!response.ok) throw new Error("Friendship status could not be loaded.");
+            const relationship = await response.json();
+
+            if (relationship.status === "strangers") {
+                requestButton.hidden = false;
+                status.textContent = "A new connection begins with a hello.";
+            } else if (relationship.status === "pending" && relationship.direction === "sent") {
+                requestButton.textContent = "Request sent";
+                requestButton.disabled = true;
+                requestButton.hidden = false;
+                cancelButton.textContent = "Withdraw request";
+                cancelReceiver.value = profileId;
                 cancelButton.hidden = false;
-            }
-            else {
-                friButton.textContent = "Accept";
-                cancelButton.textContent = "Reject";
-                friButton.hidden = false;
+                status.textContent = "Your note is waiting to be answered.";
+            } else if (relationship.status === "pending") {
+                requestButton.textContent = "Accept request";
+                requestButton.value = "accepted";
+                requestSender.value = relationship.sender_id;
+                requestReceiver.value = relationship.receiver_id;
+                requestButton.hidden = false;
+                cancelButton.textContent = "Decline";
+                cancelReceiver.value = relationship.sender_id;
                 cancelButton.hidden = false;
-                friButton.value = "accepted";
-                cancelButton.value = "rejected";
-                const senderIdInput = document.querySelector("#user-id");
-                senderIdInput.value = sender_id;
-                const receiverIdInput = document.querySelector("#profile-id")
-                receiverIdInput.value = receiver_id;
+                status.textContent = "Someone has left a note for you.";
+            } else if (relationship.status === "friends") {
+                cancelButton.textContent = "Part ways";
+                cancelReceiver.value = profileId;
+                cancelButton.hidden = false;
+                status.textContent = "Your paths are connected.";
             }
+        } catch (error) {
+            status.textContent = error.message;
         }
-
-        function friStranger(friButton, cancelButton, direction) {
-            friButton.hidden = false;
-            
-        }
-
-        function friFriends(friButton, cancelButton, direction) {
-            cancelButton.textContent = "Unfriend";
-            cancelButton.value = "strangers"
-            cancelButton.hidden = false;       
-        }
-        main()
     });
 </script>
+{% endif %}
 {% endblock %}
 
 {% block body %}
+<main class="profile-page">
+    <a class="profile-back-link" href="{{ url_for('index') }}">← Back to the graveyard</a>
+    <section class="profile-card" aria-labelledby="profile-name">
+        <div class="profile-portrait-frame">
+            <img id="profile-img" src="{{ url_for('static', filename='users-profile-images/' ~ picture) }}" alt="Portrait of {{ username }}">
+            <span class="portrait-frame-corner portrait-frame-corner-top" aria-hidden="true"></span>
+            <span class="portrait-frame-corner portrait-frame-corner-bottom" aria-hidden="true"></span>
+        </div>
+        <h2 id="profile-name">{{ username }}</h2>
 
-<div class="container-profile">
-    <img id="profile-img" src="{{ url_for('static', filename='users-profile-images/' ~ picture) }}">
-    {% if profile_id == session["user_id"] %}
-    <form id="profile-upload" action="/profile-upload" method="POST" enctype="multipart/form-data">
-        <input type="file" name="profile_picture">
-        <button type="submit">Upload</button>
-    </form>
-    {% endif %}
-    <p>username: {{ username }}</p>
-</div>
-
-<div class="status">
-    <form action="/request" method="POST">
-        <input id="user-id" type="hidden" name="sender_id" value="{{ session['user_id'] }}">
-        <input id="profile-id" type="hidden" name="receiver_id" value="{{ profile_id }}">
-        <input name="profile_id" type ="hidden" value="{{ profile_id }}">
-        <button id="fri-request" name="status" value="pending" hidden>Send Friend Request</button>
-    </form>
-    <form action="/cancel" method="POST">
-        <input type="hidden" name="sender_id" value="{{ session['user_id'] }}">
-        <input id="profile-id" type="hidden" name="receiver_id" value="{{ profile_id }}">
-        <button id="cancel-request" type="submit" hidden>Cancel</button>
-    </form>
-</div>
+        {% if profile_id == session["user_id"] %}
+        <form class="profile-upload-form" action="{{ url_for('profile_upload') }}" method="POST" enctype="multipart/form-data">
+            <label for="profile-picture">Change your portrait</label>
+            <div class="profile-upload-controls">
+                <input id="profile-picture" type="file" name="profile_picture" accept="image/png,image/jpeg,image/webp">
+                <button class="graveyard-button" type="submit">Update portrait <span aria-hidden="true">↗</span></button>
+            </div>
+        </form>
+        <p class="profile-note">This is your resting place. Your portrait is yours to change.</p>
+        {% else %}
+        <div class="profile-friend-actions">
+            <form id="friend-request-form" action="{{ url_for('requestf') }}" method="POST">
+                <input type="hidden" name="sender_id" value="{{ session['user_id'] }}">
+                <input type="hidden" name="receiver_id" value="{{ profile_id }}">
+                <button id="friend-request-button" class="graveyard-button" name="status" value="pending" type="submit" hidden>Leave a note <span aria-hidden="true">↗</span></button>
+            </form>
+            <form id="friend-cancel-form" action="{{ url_for('cancel') }}" method="POST">
+                <input type="hidden" name="receiver_id" value="{{ profile_id }}">
+                <button id="friend-cancel-button" class="profile-secondary-button" type="submit" hidden>Part ways</button>
+            </form>
+            <p id="friend-status" role="status" aria-live="polite">Listening for a connection…</p>
+        </div>
+        {% endif %}
+    </section>
+    <div class="profile-horizon" aria-hidden="true"></div>
+</main>
 {% endblock %}

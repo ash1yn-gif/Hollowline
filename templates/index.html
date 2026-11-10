@@ -1,15 +1,101 @@
 {% extends "layout.html" %}
 
-{% block title %}
-Home
+{% block title %}Hollowline — The after-hours inbox{% endblock %}
+
+{% block script %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const search = document.querySelector("#graveyard-search");
+        const cards = [...document.querySelectorAll(".grave-card")];
+        const count = document.querySelector("#grave-count");
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        search.addEventListener("input", () => {
+            const query = search.value.trim().toLowerCase();
+            let visible = 0;
+            for (const card of cards) {
+                const matches = card.dataset.name.toLowerCase().includes(query);
+                card.hidden = !matches;
+                visible += Number(matches);
+            }
+            count.textContent = `${visible} ${visible === 1 ? "soul" : "souls"} resting here`;
+        });
+
+        if (!reducedMotion) {
+            for (const card of cards) {
+                card.addEventListener("pointermove", (event) => {
+                    if (event.pointerType !== "mouse") return;
+                    const bounds = card.getBoundingClientRect();
+                    const rotateX = ((event.clientY - bounds.top) / bounds.height - 0.5) * -5;
+                    const rotateY = ((event.clientX - bounds.left) / bounds.width - 0.5) * 5;
+                    card.style.setProperty("--tilt-x", `${rotateX}deg`);
+                    card.style.setProperty("--tilt-y", `${rotateY}deg`);
+                });
+                card.addEventListener("pointerleave", () => {
+                    card.style.setProperty("--tilt-x", "0deg");
+                    card.style.setProperty("--tilt-y", "0deg");
+                });
+            }
+        }
+    });
+</script>
 {% endblock %}
 
 {% block body %}
-<div class="container">
-    {% for friend in friends %}
-        <div class="friend">
-            <p><a href="/chat/{{ friend['chat_id']}}">{{ friend["username"] }}</a> | friends</p>
+<main class="graveyard-page">
+    <div class="graveyard-sky" aria-hidden="true">
+        <span class="moon"></span>
+        <span class="firefly firefly-one"></span>
+        <span class="firefly firefly-two"></span>
+        <span class="firefly firefly-three"></span>
+    </div>
+    <section class="graveyard-content" aria-labelledby="cemetery-title">
+        <div class="graveyard-heading">
+            <p class="eyebrow"><span class="eyebrow-line"></span> A quiet place for late-night words</p>
+            <h2 id="cemetery-title">The <span>Graveyard</span></h2>
+            <p class="graveyard-intro">Every conversation leaves a little light behind.</p>
         </div>
-    {% endfor %}
-</div>
+
+        <div class="graveyard-toolbar">
+            <p id="grave-count" aria-live="polite">{{ friends|length }} {{ "soul" if friends|length == 1 else "souls" }} resting here</p>
+            <label class="grave-search">
+                <span aria-hidden="true">⌕</span>
+                <input id="graveyard-search" type="search" placeholder="Find a name..." autocomplete="off" aria-label="Find a conversation">
+            </label>
+        </div>
+
+        {% if friends %}
+        <div class="graveyard-grid">
+            {% for friend in friends %}
+            <a class="grave-card" href="{{ url_for('chatbox', chat_id=friend['chat_id']) }}" data-name="{{ friend['username'] }}">
+                <span class="grave-stone" aria-hidden="true">
+                    <span class="stone-cross"></span>
+                    <span class="stone-name">{{ friend["username"] }}</span>
+                    <span class="stone-date">together, always</span>
+                </span>
+                <span class="grave-card-caption"><span class="grave-light"></span> Visit {{ friend["username"] }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        <p class="no-search-results" hidden>No spirits by that name. Try another search.</p>
+        {% else %}
+        <div class="empty-graveyard">
+            <span class="empty-moon" aria-hidden="true">☾</span>
+            <h3>The grounds are quiet</h3>
+            <p>Your conversations will find their way here. Search for someone to send the first hello.</p>
+            <a class="graveyard-button" href="{{ url_for('search') }}">Find someone <span aria-hidden="true">↗</span></a>
+        </div>
+        {% endif %}
+        <div class="graveyard-horizon" aria-hidden="true"></div>
+    </section>
+</main>
+<script>
+    const graveyardSearch = document.querySelector("#graveyard-search");
+    const noGraves = document.querySelector(".no-search-results");
+    if (graveyardSearch && noGraves) {
+        graveyardSearch.addEventListener("input", () => {
+            noGraves.hidden = [...document.querySelectorAll(".grave-card")].some((card) => !card.hidden);
+        });
+    }
+</script>
 {% endblock %}

@@ -1,13 +1,12 @@
-from flask import Flask, render_template, redirect, request, session, jsonify, flash
+from flask import Flask, render_template, redirect, request, session, jsonify
 from flask_session import Session
+from flask_socketio import SocketIO, emit, join_room
 from werkzeug.security import check_password_hash, generate_password_hash
 import sqlite3
 import secrets
 import time
-from datetime import datetime, timezone
 import os
 from dotenv import load_dotenv
-import os
 
 load_dotenv()
 
@@ -19,6 +18,36 @@ app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_TYPE"] = "filesystem"
 Session(app)
+socketio = SocketIO(app, async_mode="threading", manage_session=False)
+
+
+def _chat_member(chat_id, user_id):
+    con = get_db()
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (chat_id, user_id)
+        )
+        return cur.fetchone() is not None
+    finally:
+        con.close()
+
+
+def _chat_messages(chat_id):
+    con = get_db()
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "SELECT messages.id, messages.message, messages.sender_id, "
+            "messages.timestamp, users.username, users.profile_picture "
+            "FROM messages JOIN users ON messages.sender_id = users.id "
+            "WHERE messages.chat_id = ? ORDER BY messages.id",
+            (chat_id,)
+        )
+        return [dict(row) for row in cur.fetchall()]
+    finally:
+        con.close()
 
 
 @app.after_request
@@ -68,6 +97,7 @@ def login():
             info["password"] = "MISSING_PASSWORD"
 
         if info:
+            info["status"] = "failed"
             return info
 
         username = request.form.get("username")
@@ -80,15 +110,18 @@ def login():
         )
         data = cur.fetchone()
         if not data:
-            return redirect("/register")
+            return {
+                "status": "failed",
+                "username": "Account not found. Please check the username or register."
+            }
 
         if not check_password_hash(data["hash"], password):
-            info["password"] = "Password is Incorrect"
+            info["password"] = "Password is incorrect."
+            info["status"] = "failed"
             return info
 
         session["user_id"] = data["id"]
-        
-        return redirect("/")
+        return {"status": "success"}
     else:
         return render_template("login-signup.html", login=True)
 
@@ -139,6 +172,7 @@ def register():
         check = data.fetchone()
         if check:
             info["username"] = "USERNAME ALREADY EXISTS!"
+            info["status"] = "failed"
             return info
         
         hash = generate_password_hash(request.form.get("password"), method="scrypt", salt_length=16)
@@ -198,8 +232,10 @@ def search():
 
         con = get_db()
         cur = con.cursor()
-        cur.execute("SELECT username, id FROM users WHERE id != ? AND username LIKE ?",
-                    (session["user_id"], f"{query}%",)
+        cur.execute(
+            "SELECT username, id, profile_picture FROM users "
+            "WHERE id != ? AND username LIKE ?",
+            (session["user_id"], f"{query}%",)
         )
         users_data = cur.fetchall()
 
@@ -490,91 +526,171 @@ def profile_upload():
 @app.route("/chat/<int:chat_id>")
 @login_required
 def chatbox(chat_id):
-    chat_id = int(chat_id)
+    if not _chat_member(chat_id, session["user_id"]):
+        return render_template("error.html", error="SOMETHING WENT WRONG!"), 404
     con = get_db()
-    cur = con.cursor()
-    cur.execute(
-        "SELECT s1.chat_id FROM chat_members AS s1 "
-        "JOIN chat_members AS s2 ON s1.chat_id = s2.chat_id "
-        "WHERE s1.user_id = ? AND s2.user_id = (SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ?)",
-        (session["user_id"], chat_id, session["user_id"],)
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "SELECT users.username FROM chat_members "
+            "JOIN users ON chat_members.user_id = users.id "
+            "WHERE chat_members.chat_id = ? AND chat_members.user_id != ?",
+            (chat_id, session["user_id"])
         )
-    data = cur.fetchone()
-    if chat_id != data["chat_id"]:
-        return render_template("error.html", error="SOMETHING WENT WRONG!")
-    
-    return render_template("chatbox.html", messages=messages, chat_id=chat_id)
+        friend = cur.fetchone()
+    finally:
+        con.close()
+    return render_template(
+        "chatbox.html",
+        chat_id=chat_id,
+        friend_name=friend["username"] if friend else "Quiet corner"
+    )
 
 
 @app.route("/load_profile_pictures/<int:chat_id>")
 @login_required
 def load_profile_pictures(chat_id):
+    if not _chat_member(chat_id, session["user_id"]):
+        return jsonify({"error": "Chat not found"}), 404
     con = get_db()
-    cur = con.cursor()
-    cur.execute(
-        "SELECT id, profile_picture FROM users "
-        "JOIN chat_members ON users.id = chat_members.user_id "
-        "WHERE chat_id = ?",
-        (chat_id,)
-    )
-    data = cur.fetchall()
-    profile_pictures = {
-        row["id"]: row["profile_picture"]
-        for row in data
-    }
-    print(profile_pictures)
-    return profile_pictures
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "SELECT id, profile_picture FROM users "
+            "JOIN chat_members ON users.id = chat_members.user_id "
+            "WHERE chat_id = ?",
+            (chat_id,)
+        )
+        return {
+            row["id"]: row["profile_picture"]
+            for row in cur.fetchall()
+        }
+    finally:
+        con.close()
 
 
 @app.route("/messages/<int:chat_id>")
 @login_required
 def messages(chat_id):
-    latest_id = request.args.get("after")
+    if not _chat_member(chat_id, session["user_id"]):
+        return jsonify({"error": "Chat not found"}), 404
+    latest_id = request.args.get("after", "0")
+    if not latest_id.isdigit():
+        return jsonify({"error": "Invalid message cursor"}), 400
     con = get_db()
-    cur = con.cursor()
-    cur.execute(
-        "SELECT id, message, sender_id, timestamp FROM messages WHERE chat_id = ? AND id > ? ORDER BY timestamp",
-        (chat_id, latest_id)
-    )
-    data = cur.fetchall()
-    if data is not None:
-        messages = [dict(row) for row in data]
-    else:
-        messages = ""
-    return jsonify(messages)
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "SELECT id, message, sender_id, timestamp FROM messages "
+            "WHERE chat_id = ? AND id > ? ORDER BY id LIMIT 100",
+            (chat_id, int(latest_id))
+        )
+        return jsonify([dict(row) for row in cur.fetchall()])
+    finally:
+        con.close()
     
 
 
 @app.route("/send_message/<int:chat_id>", methods=["POST"])
 @login_required
 def send_message(chat_id):
-    if request.method == "POST":
-        message = request.form.get("message")
-        if message == "":
-            return ""
-        con = get_db()
+    if not _chat_member(chat_id, session["user_id"]):
+        return jsonify({"error": "Chat not found"}), 404
+    message = request.form.get("message", "").strip()
+    if not message or len(message) > 2000:
+        return jsonify({"error": "Message must be between 1 and 2000 characters"}), 400
+    con = get_db()
+    try:
         cur = con.cursor()
         cur.execute(
-            "INSERT INTO messages(chat_id, sender_id, timestamp, message) " 
+            "INSERT INTO messages(chat_id, sender_id, timestamp, message) "
             "VALUES(?, ?, ?, ?)",
-            (chat_id, session["user_id"], time.time(), message,)
+            (chat_id, session["user_id"], time.time(), message)
         )
+        message_id = cur.lastrowid
         con.commit()
-        return ""
+        cur.execute(
+            "SELECT messages.id, messages.message, messages.sender_id, "
+            "messages.timestamp, users.username, users.profile_picture "
+            "FROM messages JOIN users ON messages.sender_id = users.id "
+            "WHERE messages.id = ?",
+            (message_id,)
+        )
+        chat_message = dict(cur.fetchone())
+    finally:
+        con.close()
+    socketio.emit("chat_message", chat_message, to=f"chat_{chat_id}")
+    return jsonify({"id": message_id}), 201
+
+
+@socketio.on("connect")
+def handle_socket_connect(auth=None):
+    if session.get("user_id") is None:
+        return False
+
+
+@socketio.on("join_chat")
+def handle_join_chat(data):
+    user_id = session.get("user_id")
+    chat_id = data.get("chat_id") if isinstance(data, dict) else None
+    if user_id is None or not isinstance(chat_id, int) or isinstance(chat_id, bool):
+        return {"error": "Invalid chat"}
+    if not _chat_member(chat_id, user_id):
+        return {"error": "Chat not found"}
+    join_room(f"chat_{chat_id}")
+    return {"messages": _chat_messages(chat_id)}
+
+
+@socketio.on("send_chat_message")
+def handle_send_chat_message(data):
+    user_id = session.get("user_id")
+    chat_id = data.get("chat_id") if isinstance(data, dict) else None
+    message = data.get("message") if isinstance(data, dict) else None
+    if user_id is None or not isinstance(chat_id, int) or isinstance(chat_id, bool):
+        return {"error": "Invalid chat"}
+    if not _chat_member(chat_id, user_id):
+        return {"error": "Chat not found"}
+    if not isinstance(message, str) or not message.strip() or len(message.strip()) > 2000:
+        return {"error": "Message must be between 1 and 2000 characters"}
+
+    con = get_db()
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "INSERT INTO messages(chat_id, sender_id, timestamp, message) "
+            "VALUES(?, ?, ?, ?)",
+            (chat_id, user_id, time.time(), message.strip())
+        )
+        message_id = cur.lastrowid
+        con.commit()
+        cur.execute(
+            "SELECT messages.id, messages.message, messages.sender_id, "
+            "messages.timestamp, users.username, users.profile_picture "
+            "FROM messages JOIN users ON messages.sender_id = users.id "
+            "WHERE messages.id = ?",
+            (message_id,)
+        )
+        chat_message = dict(cur.fetchone())
+    finally:
+        con.close()
+
+    emit("chat_message", chat_message, to=f"chat_{chat_id}")
+    return {"ok": True}
 
 @app.route("/notification")
 @login_required
 def notifications():
     con = get_db()
-    cur = con.cursor()
-    cur.execute(
-        "SELECT sender_id, status, profile_picture "
-        "FROM friend_requests "
-        "JOIN users ON friend_requests.sender_id = users.id "
-        "WHERE receiver_id = ? AND status = 'pending'",
-        (session["user_id"],)
-    )
-    data = cur.fetchall()
-    data = [dict(row) for row in data]
-    print(data)
-    return jsonify(data)
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "SELECT sender_id, status, profile_picture, username "
+            "FROM friend_requests "
+            "JOIN users ON friend_requests.sender_id = users.id "
+            "WHERE receiver_id = ? AND status = 'pending' "
+            "ORDER BY friend_requests.id DESC",
+            (session["user_id"],)
+        )
+        return jsonify([dict(row) for row in cur.fetchall()])
+    finally:
+        con.close()

@@ -1,88 +1,167 @@
 <!DOCTYPE html>
 <html lang="en">
     <head>
-        <meta charset="UTF-8"> 
+        <meta charset="UTF-8">
         <title>{% block title %}{% endblock %}</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         {% block script %}
-        <script>
-        </script>
+        <script></script>
         {% endblock %}
-        {% if session["user_id"] %}
+        {% if session.get("user_id") %}
         <script>
             document.addEventListener("DOMContentLoaded", () => {
-                
-                notification();
-                setInterval(notification, 30000)
-                
+                const notificationButton = document.querySelector(".noti");
+                const notificationPanel = document.querySelector(".notification-popup");
+                const notificationList = document.querySelector(".friend-requests");
+                const notificationStatus = document.querySelector(".notification-state");
+                const refreshButton = document.querySelector(".notification-refresh");
+                let refreshInProgress = false;
+                let previousRequestCount = 0;
 
-                async function notification() {
-                    const response = await fetch("/notification")
-                    const data = await response.json()
-                    const notiAmount = document.querySelector(".noti")
-                    notiAmount.dataset.notification = data.length
-                    const ui = document.querySelector(".friend-requests")
-                    ui.innerHTML = "";
-                    for (const row of data) {
-                        const notiContainer = document.querySelector(".sub-container.friend-requests")
-                        const img = document.createElement("img")
-                        const div = document.createElement("div")
-                        const p = document.createElement("p")
-                        const a = document.createElement("a")
-                        img.src = `../static/users-profile-images/${row.profile_picture}`
-                        img.alt = "Profile of a user"
-                        a.href = `/profile/${row.sender_id}`
-                        img.classList.add("profile-picture")
-                        div.classList.add("sub-container")
-                        p.textContent = "has sent you a friend request!"
-                        notiContainer.appendChild(div);
-                        div.appendChild(a)
-                        a.appendChild(img)
-                        div.appendChild(p)
+                refreshNotifications();
+                setInterval(() => {
+                    if (document.visibilityState === "visible") refreshNotifications();
+                }, 30000);
+
+                document.addEventListener("visibilitychange", () => {
+                    if (document.visibilityState === "visible") refreshNotifications();
+                });
+
+                notificationButton.addEventListener("click", () => {
+                    const isOpen = notificationButton.getAttribute("aria-expanded") === "true";
+                    setNotificationPanelOpen(!isOpen);
+                    if (!isOpen) refreshNotifications();
+                });
+
+                refreshButton.addEventListener("click", refreshNotifications);
+
+                document.addEventListener("pointerdown", (event) => {
+                    if (!event.target.closest(".notification.container")) {
+                        setNotificationPanelOpen(false);
+                    }
+                });
+
+                document.addEventListener("keydown", (event) => {
+                    if (event.key === "Escape" && notificationButton.getAttribute("aria-expanded") === "true") {
+                        setNotificationPanelOpen(false);
+                        notificationButton.focus();
+                    }
+                });
+
+                async function refreshNotifications() {
+                    if (refreshInProgress) return;
+                    refreshInProgress = true;
+                    refreshButton.disabled = true;
+                    refreshButton.setAttribute("aria-busy", "true");
+                    if (notificationList.childElementCount === 0) {
+                        notificationStatus.textContent = "Listening for new requests...";
+                        notificationStatus.hidden = false;
+                    }
+
+                    try {
+                        const response = await fetch("{{ url_for('notifications') }}");
+                        if (!response.ok) throw new Error("Notifications are unavailable. Try again.");
+                        const data = await response.json();
+                        if (!Array.isArray(data)) throw new Error("The notification response was invalid.");
+
+                        renderNotifications(data);
+                        notificationButton.dataset.notification = String(data.length);
+                        if (data.length > previousRequestCount) {
+                            notificationButton.classList.remove("has-new");
+                            requestAnimationFrame(() => notificationButton.classList.add("has-new"));
+                            setTimeout(() => notificationButton.classList.remove("has-new"), 800);
+                        }
+                        previousRequestCount = data.length;
+                        notificationButton.setAttribute(
+                            "aria-label",
+                            data.length
+                                ? `Notifications, ${data.length} pending ${data.length === 1 ? "friend request" : "friend requests"}`
+                                : "Notifications, no pending friend requests"
+                        );
+                        notificationStatus.hidden = data.length > 0;
+                        notificationStatus.textContent = data.length
+                            ? ""
+                            : "No messages from the beyond. You're all caught up.";
+                    } catch (error) {
+                        notificationStatus.textContent = error.message;
+                        notificationStatus.hidden = false;
+                    } finally {
+                        refreshInProgress = false;
+                        refreshButton.disabled = false;
+                        refreshButton.removeAttribute("aria-busy");
                     }
                 }
 
-                const notiButton = document.querySelector(".noti")
-                notiButton.addEventListener("click", () => {
-                    const ui = document.querySelector(".notification-popup")
-                    
-                    ui.classList.toggle("show")
-                })
-            })
+                function renderNotifications(requests) {
+                    notificationList.replaceChildren();
+                    for (const request of requests) {
+                        const item = document.createElement("div");
+                        const link = document.createElement("a");
+                        const avatar = document.createElement("img");
+                        const copy = document.createElement("span");
+                        const sender = document.createElement("strong");
+                        const message = document.createElement("span");
+
+                        item.className = "notification-item";
+                        link.className = "notification-link";
+                        link.href = `/profile/${encodeURIComponent(request.sender_id)}`;
+                        avatar.className = "profile-picture";
+                        avatar.src = "{{ url_for('static', filename='users-profile-images/') }}" +
+                            encodeURIComponent(request.profile_picture);
+                        avatar.alt = "";
+                        avatar.onerror = () => {
+                            avatar.onerror = null;
+                            avatar.src = "{{ url_for('static', filename='users-profile-images/hollowline-default-profile-image.webp') }}";
+                        };
+                        copy.className = "notification-copy";
+                        sender.textContent = request.username;
+                        message.textContent = "sent you a friend request";
+                        copy.append(sender, message);
+                        link.append(avatar, copy);
+                        item.append(link);
+                        notificationList.append(item);
+                    }
+                }
+
+                function setNotificationPanelOpen(isOpen) {
+                    notificationButton.setAttribute("aria-expanded", String(isOpen));
+                    notificationPanel.classList.toggle("show", isOpen);
+                }
+            });
         </script>
         {% endif %}
     </head>
     <body>
-        {% if session["user_id"] %}
+        {% if session.get("user_id") %}
         <nav>
             <div class="container" id="navbar">
-                <h1 class="logo">Hollowline</h1>  
+                <h1 class="logo">Hollowline</h1>
                 <div class="notification container">
-                    <button class="noti" data-notification="">
-                        <image id="noti-icon" src="../static/notification-bell-icon.png">
+                    <button class="noti" type="button" data-notification="0" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel">
+                        <img id="noti-icon" src="{{ url_for('static', filename='notification-bell-icon.png') }}" alt="">
                     </button>
-                    <div class="notification-popup">
-                        <div class="sub-container">
-                            <div class="sub-container friend-requests">
-                            </div>
+                    <div class="notification-popup" id="notification-panel" role="region" aria-label="Friend requests">
+                        <div class="notification-heading">
+                            <h2>Friend requests</h2>
+                            <button class="notification-refresh" type="button" aria-label="Refresh notifications" title="Refresh">↻</button>
                         </div>
+                        <p class="notification-state" role="status" aria-live="polite">Listening for new requests...</p>
+                        <div class="friend-requests"></div>
                     </div>
                 </div>
             </div>
             <ul>
-                <li><a href="{{url_for('index')}}">Home</a></li>
+                <li><a href="{{ url_for('index') }}">Home</a></li>
                 <li><a href="{{ url_for('profile', user_id=session['user_id']) }}">Profile</a></li>
-                <li><a href="{{url_for('search')}}">Search</a></li>
-                <li class="logout"><a href="{{url_for('logout')}}">logout</a></li>
+                <li><a href="{{ url_for('search') }}">Search</a></li>
+                <li class="logout"><a href="{{ url_for('logout') }}">logout</a></li>
             </ul>
         </nav>
         {% else %}
         <div class="login-register">
             {% block login_register %}
-                <div>
-
-                </div>
+                <div></div>
             {% endblock %}
         </div>
         {% endif %}

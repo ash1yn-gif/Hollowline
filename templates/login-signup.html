@@ -7,80 +7,205 @@ Login/Register
 {% block script %}
 <script>
     document.addEventListener("DOMContentLoaded", () => {
-        
-        document.addEventListener("submit", async (e) => {
-            e.preventDefault()
-            const form = e.target
-            const info = await formSubmit(form)
-            console.log(info)
-            if (info["status"] === "failed") {
-                errorOutput(info)
+        const form = document.querySelector(".sub-container.login form");
+        const submitButton = form.querySelector('button[type="submit"]');
+        const originalButtonText = submitButton.textContent;
+        const passwordInput = form.querySelector('[name="password"]');
+        const confirmationInput = form.querySelector('[name="confirmation"]');
+
+        form.querySelectorAll('input[type="password"]').forEach((input) => {
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "password-toggle";
+            toggle.textContent = "Show";
+            toggle.setAttribute("aria-label", `Show ${input.placeholder.toLowerCase()}`);
+            toggle.setAttribute("aria-pressed", "false");
+            input.parentElement.classList.add("has-password-toggle");
+            input.setAttribute(
+                "autocomplete",
+                input.name === "password" && form.action.includes("/login")
+                    ? "current-password"
+                    : "new-password"
+            );
+            input.insertAdjacentElement("afterend", toggle);
+
+            toggle.addEventListener("click", () => {
+                const isVisible = input.type === "text";
+                input.type = isVisible ? "password" : "text";
+                toggle.textContent = isVisible ? "Show" : "Hide";
+                toggle.setAttribute("aria-label", `${isVisible ? "Show" : "Hide"} ${input.placeholder.toLowerCase()}`);
+                toggle.setAttribute("aria-pressed", String(!isVisible));
+                input.focus();
+            });
+        });
+
+        if (confirmationInput) {
+            const passwordContainer = passwordInput.closest(".input-container");
+            const strength = document.createElement("div");
+            strength.className = "auth-password-strength";
+            strength.innerHTML = `
+                <div class="auth-strength-track" role="progressbar" aria-label="Password strength"
+                     aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+                    <span></span><span></span><span></span><span></span>
+                </div>
+                <span class="auth-strength-label">Use a mix of characters for a stronger password.</span>
+            `;
+            passwordContainer.insertAdjacentElement("afterend", strength);
+
+            const confirmationFeedback = document.createElement("span");
+            confirmationFeedback.className = "auth-confirmation-feedback";
+            confirmationFeedback.setAttribute("aria-live", "polite");
+            confirmationInput.closest(".input-container")
+                .insertAdjacentElement("afterend", confirmationFeedback);
+        }
+
+        form.querySelectorAll("input").forEach((input) => {
+            input.addEventListener("input", () => {
+                clearFieldError(input);
+                if (confirmationInput) {
+                    updatePasswordStrength(passwordInput);
+                    updateConfirmationFeedback(passwordInput, confirmationInput);
+                }
+            });
+        });
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (form.getAttribute("aria-busy") === "true") return;
+            if (confirmationInput) {
+                updateConfirmationFeedback(passwordInput, confirmationInput);
             }
-            if (info["status"] === "success") {
-                window.location.href = "/login"
-            }   
+            if (!form.reportValidity()) return;
+
+            const isRegistration = form.action.includes("/register");
+            submitButton.disabled = true;
+            submitButton.textContent = isRegistration ? "Joining..." : "Entering...";
+            form.setAttribute("aria-busy", "true");
+            try {
+                const info = await formSubmit(form)
+                if (info.status === "failed") {
+                    errorOutput(info)
+                } else if (info.status === "success") {
+                    submitButton.textContent = "Welcome...";
+                    window.location.href = isRegistration ? "/login" : "/"
+                } else {
+                    throw new Error("The server returned an unexpected response.")
+                }
+            } catch (error) {
+                errorOutput({ form: error.message })
+            } finally {
+                if (submitButton.textContent !== "Welcome...") {
+                    submitButton.disabled = false;
+                    submitButton.textContent = originalButtonText;
+                }
+                form.removeAttribute("aria-busy");
+            }
         })
-
-
-
     })
 
     function errorOutput(info) {
-
-        // Remove exisitng errors elements first
         removeErrorsP()
 
-        for (const[field, error] of Object.entries(info)) {
+        const formError = info.form
+        if (formError) {
+            const form = document.querySelector(".sub-container.login form")
             const p = document.createElement("p")
-            p.textContent = error
-            p.classList.add("error-input")
+            p.textContent = formError
+            p.classList.add("error-input", "auth-error")
+            p.setAttribute("role", "alert")
+            form.prepend(p)
+        }
+
+        for (const[field, error] of Object.entries(info)) {
+            if (field === "status" || field === "form") continue
             const input = document.querySelector(`[name="${field}"]`)
-            const div = input.parentElement
-            console.log(input)
-            div.appendChild(p)
+            if (!input) continue
+            const p = document.createElement("p");
+            p.textContent = error;
+            p.classList.add("error-input", "auth-field-error");
+            p.setAttribute("role", "alert");
+            input.parentElement.appendChild(p);
+            input.setAttribute("aria-invalid", "true");
             if (field === "password") {
                 input.value = ""
             }
-            input.style.borderColor = "red"
+            input.focus();
         }
-        setTimeout(removeErrorsP, 2000)
     }
 
     function removeErrorsP() {
+        document.querySelectorAll(".auth-error, .auth-field-error").forEach((error) => error.remove())
         const divs = document.querySelectorAll(".input-container")
         divs.forEach((div) => {
-            const ps = div.querySelectorAll("p")
-            ps.forEach((p) => {
-                p.remove()
-            })
-        })
-        const inputs = document.querySelectorAll(".input-container input")
-        inputs.forEach((input) => {
-            input.style.borderColor = "#252525"
+            div.querySelectorAll("input").forEach((input) => input.removeAttribute("aria-invalid"));
         })
     }
 
-    async function formSubmit(form) {
-        let response;
-        console.log(form.action)
-        if (form.action.includes("/register")) { 
-            response = await fetch("/register", {
-                method: "POST",
-                body: new FormData(form)
-            }) 
-        }
-        else {
-            response = await fetch("/login", {
-                method: "POST",
-                body:new FormData(form)
-            })
-        }
-        const data = await response.json()
+    function clearFieldError(input) {
+        input.parentElement.querySelectorAll(".auth-field-error").forEach((error) => error.remove());
+        input.removeAttribute("aria-invalid");
+        document.querySelectorAll(".auth-error").forEach((error) => error.remove());
+    }
 
-        if (!data) {
-            form.reset()
+    function updatePasswordStrength(input) {
+        const meter = document.querySelector(".auth-strength-track");
+        const label = document.querySelector(".auth-strength-label");
+        if (!meter || !label) return;
+
+        const value = input.value;
+        const checks = [
+            value.length >= 8,
+            value.length >= 12,
+            /[a-z]/.test(value) && /[A-Z]/.test(value),
+            /\d/.test(value) || /[^A-Za-z0-9]/.test(value)
+        ];
+        const score = checks.filter(Boolean).length;
+        const strengthLabels = [
+            "Very weak",
+            "Very weak",
+            "Needs more variety",
+            "Getting stronger",
+            "Strong password"
+        ];
+
+        meter.dataset.strength = String(score);
+        meter.setAttribute("aria-valuenow", String(score));
+        label.textContent = value
+            ? strengthLabels[score]
+            : "Use a mix of characters for a stronger password.";
+    }
+
+    function updateConfirmationFeedback(password, confirmation) {
+        const feedback = document.querySelector(".auth-confirmation-feedback");
+        if (!feedback) return;
+
+        const hasConfirmation = confirmation.value.length > 0;
+        const matches = hasConfirmation && confirmation.value === password.value;
+        confirmation.setCustomValidity(
+            hasConfirmation && !matches ? "Passwords do not match." : ""
+        );
+        confirmation.setAttribute("aria-invalid", String(hasConfirmation && !matches));
+        feedback.textContent = !hasConfirmation
+            ? ""
+            : matches
+                ? "Passwords match."
+                : "Passwords do not match yet.";
+        feedback.classList.toggle("is-match", matches);
+    }
+
+    async function formSubmit(form) {
+        const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form)
+        })
+        if (!response.ok) {
+            throw new Error(`Request failed (${response.status}). Please try again.`)
         }
-        return data;
+        try {
+            return await response.json();
+        } catch {
+            throw new Error("We couldn't read the server response. Please try again.");
+        }
     }
 
 </script>
@@ -105,9 +230,15 @@ Login/Register
                 <hr>
             </div>
             <form action="/login" method="POST">
-                <div class="input-container"><input autocomplete="off" autofocus placeholder="Username" name="username" type="text"></div>
-                <div class="input-container"><input autocomplete="off" placeholder="Password" name="password" type="password"></div>
-                <button type="submit">Login</button>
+                <div class="input-container">
+                    <label class="sr-only" for="login-username">Username</label>
+                    <input id="login-username" autocomplete="username" autofocus placeholder="Username" name="username" type="text" required minlength="3">
+                </div>
+                <div class="input-container">
+                    <label class="sr-only" for="login-password">Password</label>
+                    <input id="login-password" placeholder="Password" name="password" type="password" required>
+                </div>
+                <button class="auth-submit" type="submit">Login</button>
             </form>
         </div>
         <div class="sub-container new">
@@ -124,10 +255,19 @@ Login/Register
             <hr>
         </div>
         <form action="/register" method="POST">
-            <div class="input-container"><input autocomplete="off" autofocus placeholder="Username" name="username" type="text"></div>
-            <div class="input-container"><input autocomplete="off" placeholder="Password" name="password" type="password"></div>
-            <div class="input-container"><input autocomplete="off" placeholder="Confirmation" name="confirmation" type="password"></div>
-            <button type="submit">Register</button>
+            <div class="input-container">
+                <label class="sr-only" for="register-username">Username</label>
+                <input id="register-username" autocomplete="username" autofocus placeholder="Username" name="username" type="text" required minlength="3">
+            </div>
+            <div class="input-container">
+                <label class="sr-only" for="register-password">Password</label>
+                <input id="register-password" placeholder="Password" name="password" type="password" required>
+            </div>
+            <div class="input-container">
+                <label class="sr-only" for="register-confirmation">Confirm password</label>
+                <input id="register-confirmation" placeholder="Confirmation" name="confirmation" type="password" required>
+            </div>
+            <button class="auth-submit" type="submit">Register</button>
         </form>
         <div class="sub-container new">
             <p class="register">Already Registered?</p>

@@ -21,8 +21,6 @@
         });
 
         socket.on("connect", () => {
-            connectionStatus.textContent = "The line is open";
-            connectionStatus.classList.add("is-connected");
             socket.emit("join_chat", { chat_id: chatId }, (response) => {
                 if (!response || response.error) {
                     connectionStatus.textContent = response?.error || "Could not join this conversation";
@@ -36,13 +34,11 @@
         });
 
         socket.on("disconnect", () => {
-            connectionStatus.textContent = "Reconnecting to the graveyard…";
-            connectionStatus.classList.remove("is-connected");
+            connectionStatus.textContent = "Reconnecting";
         });
 
         socket.on("connect_error", () => {
-            connectionStatus.textContent = "The line is quiet. Reconnecting…";
-            connectionStatus.classList.remove("is-connected");
+            connectionStatus.textContent = "Reconnecting…";
         });
 
         socket.on("chat_message", renderMessage);
@@ -114,24 +110,20 @@
         <a class="back-to-graveyard" href="{{ url_for('index') }}" aria-label="Back to the graveyard">←</a>
         <span class="chat-heading-stone" aria-hidden="true">✝</span>
         <div>
-            <p class="eyebrow">A conversation beyond the veil</p>
             <h2>{{ friend_name }}</h2>
         </div>
-        <span id="connection-status" class="connection-status" role="status">Finding the line…</span>
     </header>
 
     <section id="messages" class="chat-messages" aria-label="Messages" aria-live="polite">
         <div class="chat-empty-state">
             <span aria-hidden="true">☾</span>
-            <p>It's peaceful here. Leave a little light.</p>
         </div>
     </section>
 
     <form id="send-message" class="chat-composer">
         <label class="sr-only" for="send-message-input">Your message</label>
-        <input id="send-message-input" autocomplete="off" maxlength="2000" autofocus placeholder="Whisper something..." name="message" type="text">
+        <input id="send-message-input" autocomplete="off" maxlength="2000" autofocus placeholder="Whispering..." name="message" type="text">
         <button id="send-message-button" type="submit" disabled>Send <span aria-hidden="true">↗</span></button>
     </form>
-    <p class="chat-footer-note">Somewhere, someone is listening.</p>
 </main>
 {% endblock %}

@@ -51,16 +51,14 @@
     </div>
     <section class="graveyard-content" aria-labelledby="cemetery-title">
         <div class="graveyard-heading">
-            <p class="eyebrow"><span class="eyebrow-line"></span> A quiet place for late-night words</p>
             <h2 id="cemetery-title">The <span>Graveyard</span></h2>
-            <p class="graveyard-intro">Every conversation leaves a little light behind.</p>
         </div>
 
         <div class="graveyard-toolbar">
             <p id="grave-count" aria-live="polite">{{ friends|length }} {{ "soul" if friends|length == 1 else "souls" }} resting here</p>
             <label class="grave-search">
                 <span aria-hidden="true">⌕</span>
-                <input id="graveyard-search" type="search" placeholder="Find a name..." autocomplete="off" aria-label="Find a conversation">
+                <input id="graveyard-search" type="search" placeholder="Name" autocomplete="off" aria-label="Find a conversation">
             </label>
         </div>
 

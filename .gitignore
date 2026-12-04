@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 flask_session/
-hollowlines.db
+hollowline.db
 .env
 node_modules/
 ssh
